@@ -1,6 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+import os
 from src.config.settings import settings
+from src.api.dashboard import router as dashboard_router
 
 app = FastAPI(
     title=settings.project_name,
@@ -17,8 +21,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Include the dashboard specific endpoints under /api
+app.include_router(dashboard_router, prefix="/api")
+
+# Ensure the web directory exists
+os.makedirs("web", exist_ok=True)
+
+# Mount the static files directory
+app.mount("/static", StaticFiles(directory="web"), name="static")
+
 @app.get("/")
-def read_root():
+def read_root(request: Request):
+    """
+    Returns API status JSON by default, but serves the index.html dashboard
+    if requested by a browser (Accept header contains text/html).
+    """
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept:
+        return FileResponse("web/index.html")
     return {
         "status": "online",
         "project": settings.project_name,
@@ -26,8 +46,21 @@ def read_root():
         "study_area": settings.study_area_name
     }
 
+@app.get("/style.css")
+def get_style():
+    """Serves the dashboard's CSS file directly."""
+    return FileResponse("web/style.css")
+
+@app.get("/app.js")
+def get_app():
+    """Serves the dashboard's JS file directly."""
+    return FileResponse("web/app.js")
+
 @app.get("/health")
 def health_check():
+    """
+    Primary health check endpoint.
+    """
     return {
         "status": "healthy",
         "hydrology_configured": True,

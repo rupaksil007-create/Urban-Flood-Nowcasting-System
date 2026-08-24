@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Urban Flood Nowcasting System - Salt Lake Sector V</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin="" />
+    <!-- Local CSS styling -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Top Navigation Header -->
+    <header class="app-header">
+        <div class="header-container">
+            <h1 class="app-title">Urban Flood Nowcasting System</h1>
+            <p class="app-subtitle">Salt Lake Sector V, Kolkata | 0–3 Hour Flood Forecast</p>
+        </div>
+        <div class="header-badge">
+            <span class="badge-text">FIRST WORKING PROTOTYPE</span>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <!-- Sidebar Control Panel -->
+        <aside class="control-panel">
+            <!-- Warning Disclaimer -->
+            <div class="demo-disclaimer">
+                <strong>DEMO / SYNTHETIC DATA</strong><br>
+                NOT REAL FLOOD OBSERVATIONS
+            </div>
+
+            <!-- KPI Dashboard Summary -->
+            <section class="panel-section kpi-section">
+                <h3>Current Forecast Status</h3>
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <span class="kpi-label">Current Rainfall</span>
+                        <span class="kpi-value" id="kpi-rainfall">45 mm/hr</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Forecast Window</span>
+                        <span class="kpi-value">0–3 hours</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Max Flood Depth</span>
+                        <span class="kpi-value" id="kpi-max-depth">24 cm</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">High Risk Locations</span>
+                        <span class="kpi-value" id="kpi-high-risk">6</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Rainfall Intensity Controls -->
+            <section class="panel-section">
+                <h3>Rainfall Intensity Level</h3>
+                <div class="radio-group">
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="5" />
+                        <span>0–10 mm/hr (Light)</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="20" />
+                        <span>10–30 mm/hr (Moderate)</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="45" checked />
+                        <span>30–50 mm/hr (Heavy)</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="70" />
+                        <span>&gt;50 mm/hr (Extreme)</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Run Simulation Action -->
+            <section class="panel-section simulation-actions">
+                <button id="run-simulation-btn" class="primary-btn">
+                    Run Flood Simulation
+                </button>
+                <div id="sim-status" class="simulation-status">Ready</div>
+            </section>
+
+            <!-- Timeline Control -->
+            <section class="panel-section timeline-section">
+                <h3>Simulation Timeline</h3>
+                <div class="timeline-slider-container">
+                    <input type="range" id="timeline-slider" min="0" max="5" step="1" value="2" list="timeline-ticks">
+                    <datalist id="timeline-ticks">
+                        <option value="0">0m</option>
+                        <option value="1">30m</option>
+                        <option value="2">60m</option>
+                        <option value="3">90m</option>
+                        <option value="4">120m</option>
+                        <option value="5">180m</option>
+                    </datalist>
+                </div>
+                <div class="timeline-labels">
+                    <span class="timeline-label active" data-index="0">0 min</span>
+                    <span class="timeline-label" data-index="1">30 min</span>
+                    <span class="timeline-label active" data-index="2">60 min</span>
+                    <span class="timeline-label" data-index="3">90 min</span>
+                    <span class="timeline-label" data-index="4">120 min</span>
+                    <span class="timeline-label" data-index="5">180 min</span>
+                </div>
+            </section>
+
+            <!-- DEM / Flood Risk Legend -->
+            <section class="panel-section legend-section">
+                <h3>Flood Risk Legend</h3>
+                <div class="legend-list">
+                    <div class="legend-item">
+                        <span class="legend-color safe-color"></span>
+                        <span class="legend-text">Safe (0 - 2 cm)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color watch-color"></span>
+                        <span class="legend-text">Watch (3 - 10 cm)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color risk-color"></span>
+                        <span class="legend-text">Flood Risk (11 - 25 cm)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color severe-color"></span>
+                        <span class="legend-text">Severe Flood Risk (&gt;25 cm)</span>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Leaflet Map Container -->
+        <main id="map" class="map-container"></main>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin=""></script>
+    <!-- App Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
