@@ -34,6 +34,22 @@ class Settings(BaseSettings):
     nowcast_horizon_minutes: int = Field(default=60, description="Nowcasting duration in minutes")
     temporal_resolution_minutes: int = Field(default=5, description="Time step size for rainfall and simulation")
     
+    # Risk Classification Thresholds (depth in centimetres)
+    # SAFE: <= safe_cm
+    # WATCH / LOW: (safe_cm, watch_cm]
+    # HIGH / FLOOD RISK: (watch_cm, high_cm]
+    # SEVERE: > high_cm
+    risk_threshold_safe_cm: float = Field(default=2.0, description="Safe water depth threshold in cm")
+    risk_threshold_watch_cm: float = Field(default=10.0, description="Watch / low risk water depth threshold in cm")
+    risk_threshold_high_cm: float = Field(default=25.0, description="High / severe risk water depth threshold in cm")
+    
+    # GIS Provider Settings
+    gis_provider_type: str = Field(default="synthetic", description="Active GIS data provider: 'synthetic' or 'real'")
+    real_dem_filename: str = Field(default="sector_v_dem.tif", description="Real DEM GeoTIFF filename inside data_dir")
+    real_roads_filename: str = Field(default="sector_v_roads.geojson", description="Real Roads GeoJSON filename inside data_dir")
+    real_drainage_filename: str = Field(default="sector_v_drainage.geojson", description="Real Drainage GeoJSON filename inside data_dir")
+    real_buildings_filename: str = Field(default="sector_v_buildings.geojson", description="Real Buildings GeoJSON filename inside data_dir")
+    
     # File Paths
     data_dir: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../data"))
     

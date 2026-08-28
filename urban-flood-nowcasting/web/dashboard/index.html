@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLOOD PULSE — Urban Flood Nowcasting &amp; Decision Support System</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin="" />
+    <!-- Local CSS styling -->
+    <link rel="stylesheet" href="/dashboard/style.css">
+</head>
+<body>
+    <!-- Top Navigation Header (66px) -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="header-brand">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12C2 12 5 6 8 6C11 6 9 18 12 18C15 18 13 6 16 6C19 6 22 12 22 12" />
+                    <path d="M2 16C2 16 5 10 8 10C11 10 9 22 12 22C15 22 13 10 16 10C19 10 22 16 22 16" opacity="0.4" />
+                </svg>
+                Flood Pulse
+            </div>
+            <div class="header-subtitle">Urban Flood Nowcasting &amp; Decision Support</div>
+        </div>
+
+        <div class="header-center">
+            <span class="header-pill">Salt Lake Sector V &bull; Kolkata</span>
+            <span class="header-pill">0–3 Hour Nowcast</span>
+        </div>
+
+        <div class="header-right">
+            <span class="status-badge">
+                <span class="status-dot"></span>
+                <span>Simulation Active</span>
+            </span>
+            <a href="/" class="back-link">&larr; Back to Flood Pulse</a>
+        </div>
+    </header>
+
+    <!-- Main Workspace (Sidebar ~24%, Map ~76%) -->
+    <div class="main-layout">
+        <!-- Sidebar Control Panel -->
+        <aside class="control-panel">
+            <!-- Warning Disclaimer -->
+            <div class="demo-disclaimer">
+                <strong>DEMO / SYNTHETIC GIS DATA</strong><br>
+                Not real-time emergency flood observations
+            </div>
+
+            <!-- KPI Dashboard Summary -->
+            <section class="panel-section">
+                <div class="section-title">Current Forecast</div>
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <span class="kpi-label">Rainfall</span>
+                        <span class="kpi-value" id="kpi-rainfall">45 mm/hr</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Forecast</span>
+                        <span class="kpi-value" id="kpi-forecast">0–3 hours</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Max Flood Depth</span>
+                        <span class="kpi-value" id="kpi-max-depth">24.0 cm</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">High Risk Locations</span>
+                        <span class="kpi-value" id="kpi-high-risk">6</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Runoff</span>
+                        <span class="kpi-value" id="kpi-runoff">—</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Mean Flood Depth</span>
+                        <span class="kpi-value" id="kpi-mean-depth">—</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Rainfall Intensity Controls -->
+            <section class="panel-section">
+                <div class="section-title">Rainfall Scenario</div>
+                <div class="radio-group">
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="5" />
+                        <span>0–10 mm/hr (Light Rain)</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="20" />
+                        <span>10–30 mm/hr (Moderate)</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="45" checked />
+                        <span>30–50 mm/hr (Heavy Downpour)</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="rainfall-intensity" value="70" />
+                        <span>&gt;50 mm/hr (Extreme Cloudburst)</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Run Simulation Action -->
+            <section class="panel-section simulation-actions">
+                <button id="run-simulation-btn" class="primary-btn">
+                    Run Flood Simulation
+                </button>
+                <div id="sim-status" class="simulation-status">ENGINE READY</div>
+            </section>
+
+            <!-- Timeline Control -->
+            <section class="panel-section timeline-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <div class="section-title" style="margin:0;">Simulation Timeline</div>
+                    <button id="play-pause-btn" class="play-btn">&#9654; Play</button>
+                </div>
+                <div class="timeline-slider-container">
+                    <input type="range" id="timeline-slider" min="0" max="5" step="1" value="2" list="timeline-ticks">
+                    <datalist id="timeline-ticks">
+                        <option value="0">0m</option>
+                        <option value="1">30m</option>
+                        <option value="2">60m</option>
+                        <option value="3">90m</option>
+                        <option value="4">120m</option>
+                        <option value="5">180m</option>
+                    </datalist>
+                </div>
+                <div class="timeline-labels">
+                    <span class="timeline-label" data-index="0">0m</span>
+                    <span class="timeline-label" data-index="1">30m</span>
+                    <span class="timeline-label active" data-index="2">60m</span>
+                    <span class="timeline-label" data-index="3">90m</span>
+                    <span class="timeline-label" data-index="4">120m</span>
+                    <span class="timeline-label" data-index="5">180m</span>
+                </div>
+            </section>
+
+            <!-- Flood Risk Legend -->
+            <section class="panel-section legend-section">
+                <div class="section-title">Flood Depth Legend</div>
+                <div class="legend-list">
+                    <div class="legend-item">
+                        <span class="legend-color safe-color"></span>
+                        <span class="legend-text">0–5 cm &bull; Low / Safe</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color watch-color"></span>
+                        <span class="legend-text">5–15 cm &bull; Moderate / Watch</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color risk-color"></span>
+                        <span class="legend-text">15–30 cm &bull; High / Flood Risk</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color severe-color"></span>
+                        <span class="legend-text">&gt;30 cm &bull; Severe Flood Risk</span>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Main Map Area (Takes full remaining width) -->
+        <main id="map" class="map-container"></main>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin=""></script>
+    <!-- Dashboard Logic -->
+    <script src="/dashboard/app.js"></script>
+</body>
+</html>

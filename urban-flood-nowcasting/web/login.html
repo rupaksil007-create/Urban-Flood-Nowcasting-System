@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — FLOOD PULSE</title>
+    <link rel="stylesheet" href="/static/login.css">
+</head>
+<body>
+
+<div class="login-card">
+    <!-- Brand -->
+    <div class="login-brand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12C2 12 5 6 8 6C11 6 9 18 12 18C15 18 13 6 16 6C19 6 22 12 22 12" opacity="0.7"/>
+            <path d="M2 16C2 16 5 10 8 10C11 10 9 22 12 22C15 22 13 10 16 10C19 10 22 16 22 16" opacity="0.35"/>
+        </svg>
+        <span>Flood Pulse</span>
+    </div>
+    <p class="login-subtitle">Urban Flood Intelligence Platform</p>
+
+    <!-- Login Form -->
+    <form class="login-form" id="login-form" autocomplete="off">
+        <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="••••••••">
+        </div>
+
+        <button type="submit" class="btn-sign-in">Sign In</button>
+
+        <div class="login-message" id="login-message"></div>
+
+        <div class="divider">or</div>
+
+        <button type="button" class="btn-demo" id="btn-demo">
+            Continue with Demo Access
+        </button>
+    </form>
+
+    <p class="login-footer">Prototype environment &bull; SIH 2026</p>
+
+    <a href="/" class="back-link">&larr; Back to Flood Pulse</a>
+</div>
+
+<script src="/static/login.js"></script>
+</body>
+</html>

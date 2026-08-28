@@ -33,12 +33,12 @@ app.mount("/static", StaticFiles(directory="web"), name="static")
 @app.get("/")
 def read_root(request: Request):
     """
-    Returns API status JSON by default, but serves the index.html dashboard
+    Returns API status JSON by default, but serves the landing.html page
     if requested by a browser (Accept header contains text/html).
     """
     accept = request.headers.get("accept", "")
     if "text/html" in accept:
-        return FileResponse("web/index.html")
+        return FileResponse("web/landing.html")
     return {
         "status": "online",
         "project": settings.project_name,
@@ -46,15 +46,28 @@ def read_root(request: Request):
         "study_area": settings.study_area_name
     }
 
+@app.get("/login")
+def get_login():
+    """Serves the prototype login page."""
+    return FileResponse("web/login.html")
+
+@app.get("/dashboard")
+@app.get("/dashboard/")
+def get_dashboard():
+    """Serves the existing flood dashboard."""
+    return FileResponse("web/dashboard/index.html")
+
 @app.get("/style.css")
+@app.get("/dashboard/style.css")
 def get_style():
     """Serves the dashboard's CSS file directly."""
-    return FileResponse("web/style.css")
+    return FileResponse("web/dashboard/style.css")
 
 @app.get("/app.js")
+@app.get("/dashboard/app.js")
 def get_app():
     """Serves the dashboard's JS file directly."""
-    return FileResponse("web/app.js")
+    return FileResponse("web/dashboard/app.js")
 
 @app.get("/health")
 def health_check():

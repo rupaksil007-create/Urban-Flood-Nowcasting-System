@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLOOD PULSE — Urban Flood Intelligence &amp; Nowcasting System</title>
+    <link rel="stylesheet" href="/static/landing.css">
+</head>
+<body>
+
+<!-- ===================== NAVBAR ===================== -->
+<nav class="navbar" id="navbar">
+    <a href="/" class="nav-brand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12C2 12 5 6 8 6C11 6 9 18 12 18C15 18 13 6 16 6C19 6 22 12 22 12" opacity="0.7"/>
+            <path d="M2 16C2 16 5 10 8 10C11 10 9 22 12 22C15 22 13 10 16 10C19 10 22 16 22 16" opacity="0.35"/>
+        </svg>
+        Flood Pulse
+    </a>
+
+    <ul class="nav-links" id="nav-links">
+        <li><a href="#platform">Platform</a></li>
+        <li><a href="#how-it-works">How It Works</a></li>
+        <li><a href="#technology">Technology</a></li>
+        <li><a href="#about">About</a></li>
+    </ul>
+
+    <div class="nav-actions" id="nav-actions">
+        <a href="/login" class="btn btn-ghost">Login</a>
+        <a href="/dashboard" class="btn btn-primary">Open Dashboard</a>
+    </div>
+
+    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+    </button>
+</nav>
+
+<!-- ===================== HERO ===================== -->
+<section class="hero" id="hero">
+    <div class="hero-inner">
+        <div class="hero-content">
+            <div class="hero-badges">
+                <span class="badge">Salt Lake Sector V &nbsp;&bull;&nbsp; Kolkata</span>
+                <span class="badge">0–3 Hour Nowcasting</span>
+            </div>
+            <div class="hero-brand">Flood Pulse</div>
+            <h1 class="hero-headline">
+                Predict the Flood.<br>
+                <em>Before the Street Goes Under.</em>
+            </h1>
+            <p class="hero-sub">
+                Real-time, street-level urban flood intelligence combining rainfall
+                nowcasts, terrain, hydrology and drainage analytics.
+            </p>
+            <div class="hero-ctas">
+                <a href="/dashboard" class="btn btn-primary btn-lg">Launch Flood Dashboard</a>
+                <a href="#technology" class="btn btn-outline">Explore the System</a>
+            </div>
+        </div>
+
+        <div class="hero-visual">
+            <canvas id="hero-canvas" class="hero-canvas"></canvas>
+            <span class="visual-label visual-label--live">Live System Preview</span>
+            <span class="visual-label visual-label--demo">Demo Visualization</span>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== STATUS STRIP ===================== -->
+<div class="status-strip">
+    <div class="status-strip-inner">
+        <div class="status-item"><span class="status-dot"></span> Real-Time Rainfall</div>
+        <div class="status-item"><span class="status-dot"></span> 0–3 Hr Forecast</div>
+        <div class="status-item"><span class="status-dot"></span> Street-Level Risk</div>
+        <div class="status-item"><span class="status-dot"></span> GIS-Driven</div>
+        <div class="status-item"><span class="status-dot"></span> Drainage-Aware</div>
+    </div>
+</div>
+
+<!-- ===================== PROBLEM SECTION ===================== -->
+<section class="problem-section section-pad" id="platform">
+    <div class="container">
+        <div class="section-heading fade-in">
+            <h2>Rainfall Doesn't Tell You Which Street Will Flood.</h2>
+            <p>
+                Traditional weather forecasts tell us how much rain may fall, but urban
+                flooding depends on terrain, impervious surfaces, drainage capacity and
+                water accumulation patterns.
+            </p>
+        </div>
+
+        <div class="problem-cards">
+            <div class="problem-card fade-in">
+                <div class="card-number">01</div>
+                <h3>Micro-Topography</h3>
+                <p>Centimeter-scale terrain differences can redirect urban runoff and create
+                   unexpected water accumulation zones.</p>
+            </div>
+            <div class="problem-card fade-in">
+                <div class="card-number">02</div>
+                <h3>Drainage Constraints</h3>
+                <p>Stormwater networks can become overloaded or blocked, turning designed
+                   capacity into a limiting factor during intense rainfall.</p>
+            </div>
+            <div class="problem-card fade-in">
+                <div class="card-number">03</div>
+                <h3>Rapid Accumulation</h3>
+                <p>Minutes can turn heavy rainfall into dangerous street-level flooding in
+                   low-lying urban areas with high imperviousness.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== HOW IT WORKS ===================== -->
+<section class="pipeline-section section-pad" id="how-it-works">
+    <div class="container">
+        <div class="section-heading fade-in">
+            <h2>How It Works</h2>
+            <p>An integrated pipeline from radar observation to street-level flood intelligence.</p>
+        </div>
+
+        <div class="pipeline-track fade-in">
+            <!-- Stage 1 -->
+            <div class="pipeline-stage">
+                <div class="stage-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="12" cy="12" r="9" opacity="0.3"/><circle cx="12" cy="12" r="5" opacity="0.5"/>
+                        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+                        <line x1="12" y1="12" x2="18" y2="6"/>
+                    </svg>
+                </div>
+                <h4>Doppler Radar</h4>
+                <p>Real-time precipitation detection</p>
+            </div>
+            <div class="pipeline-connector"><div class="connector-line"></div></div>
+
+            <!-- Stage 2 -->
+            <div class="pipeline-stage">
+                <div class="stage-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M5 16a5 5 0 0 1 0-6 6 6 0 0 1 11-1 4 4 0 0 1 3 5H5z"/>
+                        <line x1="8" y1="20" x2="7" y2="23"/><line x1="12" y1="20" x2="11" y2="23"/>
+                        <line x1="16" y1="20" x2="15" y2="23"/>
+                    </svg>
+                </div>
+                <h4>Rainfall Nowcast</h4>
+                <p>Short-term intensity prediction</p>
+            </div>
+            <div class="pipeline-connector"><div class="connector-line"></div></div>
+
+            <!-- Stage 3 -->
+            <div class="pipeline-stage">
+                <div class="stage-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M12 2C12 2 6 10 6 14a6 6 0 0 0 12 0c0-4-6-12-6-12z"/>
+                    </svg>
+                </div>
+                <h4>Hydrology</h4>
+                <p>SCS-CN runoff computation</p>
+            </div>
+            <div class="pipeline-connector"><div class="connector-line"></div></div>
+
+            <!-- Stage 4 -->
+            <div class="pipeline-stage">
+                <div class="stage-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M2 18c2-2 4-6 6-6s4 6 6 6 4-4 6-6"/>
+                        <path d="M2 12c2-2 4-6 6-6s4 6 6 6 4-4 6-6" opacity="0.4"/>
+                    </svg>
+                </div>
+                <h4>Surface Model</h4>
+                <p>Terrain-aware water accumulation</p>
+            </div>
+            <div class="pipeline-connector"><div class="connector-line"></div></div>
+
+            <!-- Stage 5 -->
+            <div class="pipeline-stage">
+                <div class="stage-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/>
+                        <rect x="9" y="15" width="6" height="6" rx="1"/>
+                        <line x1="9" y1="6" x2="15" y2="6"/><line x1="6" y1="9" x2="12" y2="15"/>
+                        <line x1="18" y1="9" x2="12" y2="15"/>
+                    </svg>
+                </div>
+                <h4>Drainage Network</h4>
+                <p>Pipe &amp; outfall capacity model</p>
+            </div>
+            <div class="pipeline-connector"><div class="connector-line"></div></div>
+
+            <!-- Stage 6 -->
+            <div class="pipeline-stage">
+                <div class="stage-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M12 2l3 7h7l-5.5 4.5 2 7L12 16l-6.5 4.5 2-7L2 9h7z"/>
+                    </svg>
+                </div>
+                <h4>Street-Level Risk</h4>
+                <p>Location-specific flood depth</p>
+            </div>
+            <div class="pipeline-connector"><div class="connector-line"></div></div>
+
+            <!-- Stage 7 -->
+            <div class="pipeline-stage">
+                <div class="stage-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <polyline points="5 12 9 16 19 6"/><circle cx="12" cy="12" r="10"/>
+                    </svg>
+                </div>
+                <h4>Safe Routes</h4>
+                <p>Safer route recommendations</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== TECHNOLOGY SECTION ===================== -->
+<section class="technology-section section-pad" id="technology">
+    <div class="container">
+        <div class="section-heading fade-in">
+            <h2>One City. One Flood Intelligence Layer.</h2>
+        </div>
+
+        <div class="tech-cards">
+            <div class="tech-card fade-in">
+                <div class="card-number">01</div>
+                <h3>Rainfall Nowcasting</h3>
+                <p>High-resolution rainfall inputs for short-term prediction using
+                   radar-derived intensity fields.</p>
+            </div>
+            <div class="tech-card fade-in">
+                <div class="card-number">02</div>
+                <h3>2D Surface Flow</h3>
+                <p>Terrain-aware routing of runoff across urban surfaces using
+                   digital elevation models.</p>
+            </div>
+            <div class="tech-card fade-in">
+                <div class="card-number">03</div>
+                <h3>Drainage Graph</h3>
+                <p>Models inlets, manholes, pipes and outfalls as a connected
+                   hydraulic network.</p>
+            </div>
+            <div class="tech-card fade-in">
+                <div class="card-number">04</div>
+                <h3>Decision Support</h3>
+                <p>Street-level flood depth estimates and safer route recommendations
+                   for emergency response.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== LIVE PROTOTYPE ===================== -->
+<section class="prototype-section section-pad" id="prototype">
+    <div class="container">
+        <div class="prototype-inner fade-in">
+            <div class="prototype-text">
+                <h2>From Prediction to Action.</h2>
+                <p>
+                    Explore the current Salt Lake Sector V flood nowcasting prototype.
+                    Run simulations with different rainfall intensities and forecast
+                    horizons to see street-level flood risk in real time.
+                </p>
+                <a href="/dashboard" class="btn btn-primary btn-lg">Open Live Dashboard</a>
+            </div>
+            <div class="dashboard-preview">
+                <div class="preview-header">
+                    <span>Urban Flood Nowcasting System</span>
+                    <span class="preview-badge">LIVE</span>
+                </div>
+                <div class="preview-body">
+                    <div class="preview-sidebar">
+                        <div class="preview-kpi"></div>
+                        <div class="preview-kpi"></div>
+                        <div class="preview-kpi"></div>
+                        <div class="preview-controls"></div>
+                    </div>
+                    <div class="preview-map"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== METRICS ===================== -->
+<section class="metrics-section section-pad">
+    <div class="container">
+        <div class="metrics-grid fade-in">
+            <div class="metric-card">
+                <div class="metric-value">0–3</div>
+                <div class="metric-unit">Hour</div>
+                <div class="metric-label">Forecast Window</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value">Street</div>
+                <div class="metric-unit">Level</div>
+                <div class="metric-label">Spatial Resolution</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value">Real-Time</div>
+                <div class="metric-unit">Ready</div>
+                <div class="metric-label">System Capability</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value">GIS</div>
+                <div class="metric-unit">Driven</div>
+                <div class="metric-label">Spatial Intelligence</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== FINAL CTA ===================== -->
+<section class="cta-section section-pad">
+    <div class="container">
+        <h2 class="fade-in">Don't Wait for the Water to Rise.</h2>
+        <p class="fade-in">
+            Turn rainfall data into actionable street-level flood intelligence.
+        </p>
+        <div class="cta-buttons fade-in">
+            <a href="/dashboard" class="btn btn-primary btn-lg">Launch Dashboard</a>
+            <a href="/dashboard" class="btn btn-outline">Try Demo</a>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== FOOTER ===================== -->
+<footer class="site-footer" id="about">
+    <div class="footer-inner">
+        <div class="footer-brand">
+            <h3>Flood Pulse</h3>
+            <p>Urban Flood Intelligence &amp; Nowcasting System</p>
+            <p>Salt Lake Sector V, Kolkata</p>
+        </div>
+        <div class="footer-col">
+            <h4>Navigate</h4>
+            <ul>
+                <li><a href="#platform">Platform</a></li>
+                <li><a href="#technology">Technology</a></li>
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/login">Login</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h4>Project</h4>
+            <ul>
+                <li><a href="#how-it-works">How It Works</a></li>
+                <li><a href="#prototype">Live Prototype</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <span>SIH 2026 Prototype</span>
+        <span class="disclaimer">Prototype &bull; Synthetic GIS data &bull; Not for operational emergency decisions</span>
+    </div>
+</footer>
+
+<script src="/static/landing.js"></script>
+</body>
+</html>
