@@ -17,13 +17,14 @@ class SurfaceModelParams(BaseModel):
         description="Simulation timestep in seconds (must be positive)"
     )
 
-def validate_grid_array(arr: np.ndarray, name: str) -> None:
+def validate_grid_array(arr: np.ndarray, name: str, allow_negative: bool = False) -> None:
     """
-    Validates that a grid array is a 2D NumPy array with non-negative values.
+    Validates that a grid array is a 2D NumPy array with non-negative values (unless allowed).
     
     Args:
         arr (np.ndarray): The array to validate.
         name (str): Name of the array for error reporting.
+        allow_negative (bool): Whether to permit negative values (e.g. for DEM).
         
     Raises:
         TypeError: If the input is not a NumPy ndarray.
@@ -33,7 +34,7 @@ def validate_grid_array(arr: np.ndarray, name: str) -> None:
         raise TypeError(f"{name} must be a numpy ndarray")
     if arr.ndim != 2:
         raise ValueError(f"{name} must be a 2D grid (got {arr.ndim}D)")
-    if np.any(arr < 0.0):
+    if not allow_negative and np.any(arr < 0.0):
         raise ValueError(f"{name} cannot contain negative values")
 
 def validate_surface_model_inputs(
@@ -75,7 +76,7 @@ def validate_surface_model_inputs(
             
     # 4. Validate dem_elevation_m array if provided
     if dem_elevation_m is not None:
-        validate_grid_array(dem_elevation_m, "dem_elevation_m")
+        validate_grid_array(dem_elevation_m, "dem_elevation_m", allow_negative=True)
         
         # Check that DEM grid dimensions match runoff grid
         if dem_elevation_m.shape != runoff_depth_mm.shape:

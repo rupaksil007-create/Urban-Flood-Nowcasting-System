@@ -319,3 +319,80 @@ def build_synthetic_drainage_network(
         )
 
     return net
+
+
+def build_drainage_network_from_gis(
+    gis_net: "src.gis.models.DrainageNetwork",
+    dem: "src.gis.models.DEMGrid",
+) -> DrainageNetwork:
+    """
+    Constructs a DrainageNetwork graph from the Pydantic GIS model,
+    mapping node coordinates to the computational grid row and column.
+    """
+    net = DrainageNetwork(name="Storm Drainage Network")
+    net.data_source = gis_net.data_source
+
+    lat_span = dem.study_area.max_lat - dem.study_area.min_lat
+    lon_span = dem.study_area.max_lon - dem.study_area.min_lon
+
+    for gnode in gis_net.nodes:
+        # Calculate grid row and col
+        if lat_span > 0:
+            row = int(((dem.study_area.max_lat - gnode.latitude) / lat_span) * dem.n_rows)
+        else:
+            row = 0
+        if lon_span > 0:
+            col = int(((gnode.longitude - dem.study_area.min_lon) / lon_span) * dem.n_cols)
+        else:
+            col = 0
+            
+        row = max(0, min(dem.n_rows - 1, row))
+        col = max(0, min(dem.n_cols - 1, col))
+
+        # Determine node type from id prefix or default to junction/manhole
+        nid_upper = gnode.node_id.upper()
+        if "OUT" in nid_upper:
+            ntype = "outfall"
+        elif "IN" in nid_upper:
+            ntype = "inlet"
+        else:
+            ntype = "manhole"
+
+        net.add_node(
+            DrainageNode(
+                id=gnode.node_id,
+                x=gnode.longitude,
+                y=gnode.latitude,
+                elevation=gnode.elevation_m,
+                node_type=ntype,
+                max_capacity=gnode.capacity_m3_s,
+                grid_row=row,
+                grid_col=col,
+            )
+        )
+
+    for gedge in gis_net.edges:
+        # Estimate slope from node elevation differences if available, default to 0.001
+        up_node = net.nodes.get(gedge.from_node)
+        down_node = net.nodes.get(gedge.to_node)
+        if up_node and down_node and gedge.length_m > 0:
+            slope = (up_node.elevation - down_node.elevation) / gedge.length_m
+            if slope <= 0:
+                slope = 0.001
+        else:
+            slope = 0.001
+
+        net.add_edge(
+            DrainageEdge(
+                id=gedge.edge_id,
+                upstream_node=gedge.from_node,
+                downstream_node=gedge.to_node,
+                length=gedge.length_m,
+                slope=slope,
+                diameter=gedge.diameter_m,
+                capacity=gedge.capacity_m3_s,
+            )
+        )
+
+    return net
+

@@ -146,7 +146,7 @@ def route_2d_surface_flow_step(
             - updated_water_depth_m: 2D array of updated water depth in metres.
             - boundary_outflow_m3: Water volume discharged across open domain boundaries (m³).
     """
-    validate_grid_array(dem_elevation_m, "dem_elevation_m")
+    validate_grid_array(dem_elevation_m, "dem_elevation_m", allow_negative=True)
     validate_grid_array(current_water_depth_m, "current_water_depth_m")
     validate_grid_array(runoff_depth_mm, "runoff_depth_mm")
 

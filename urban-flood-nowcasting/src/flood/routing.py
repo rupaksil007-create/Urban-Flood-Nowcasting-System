@@ -65,7 +65,7 @@ def calculate_terrain_slope(
     Returns:
         Tuple of (slope_magnitude, max_downslope_slope).
     """
-    validate_grid_array(elevation_m, "elevation_m")
+    validate_grid_array(elevation_m, "elevation_m", allow_negative=True)
     if cell_size_m <= 0:
         raise ValueError("cell_size_m must be strictly positive")
 
@@ -129,7 +129,7 @@ def route_surface_flow_step(
     Returns:
         2D NumPy array of updated water depth in metres.
     """
-    validate_grid_array(dem_elevation_m, "dem_elevation_m")
+    validate_grid_array(dem_elevation_m, "dem_elevation_m", allow_negative=True)
     validate_grid_array(current_water_depth_m, "current_water_depth_m")
     validate_grid_array(runoff_increment_m, "runoff_increment_m")
 

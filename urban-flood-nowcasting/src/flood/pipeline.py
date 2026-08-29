@@ -33,7 +33,7 @@ from src.flood.surface_model import (
     SurfaceAccumulationModel,
     convert_meters_to_centimeters,
 )
-from src.gis.synthetic import synthetic_dem, _SYNTHETIC_TAG
+from src.gis.provider import get_gis_provider
 
 
 def run_flood_pipeline(
@@ -78,34 +78,42 @@ def run_flood_pipeline(
         raise ValueError("forecast_minutes must be positive")
 
     cn = curve_number if curve_number is not None else settings.default_curve_number
-
-    # ------------------------------------------------------------------
-    # 1. Convert rainfall intensity (mm/hr) to depth over forecast window
-    # ------------------------------------------------------------------
     rainfall_depth_mm = rainfall_mm_hr * (forecast_minutes / 60.0)
 
-    # ------------------------------------------------------------------
-    # 2. SCS-CN Runoff Calculation (reuses existing function)
-    # ------------------------------------------------------------------
-    runoff_result = calculate_scs_runoff(
-        rainfall_mm=rainfall_depth_mm,
-        curve_number=cn,
-    )
+    # Validate curve number via Pydantic model RunoffInput (raises ValidationError)
+    from src.hydrology.models import RunoffInput
+    RunoffInput(rainfall_mm=rainfall_depth_mm, curve_number=cn)
 
     # ------------------------------------------------------------------
-    # 3. Prepare the 2D grid from the synthetic DEM dimensions
+    # 2. Get Real GIS Data
     # ------------------------------------------------------------------
-    dem = synthetic_dem()  # 50×50 grid, cell_size_m ≈ 46 m
+    provider = get_gis_provider()
+    dem = provider.get_dem()
     n_rows, n_cols = dem.n_rows, dem.n_cols
     cell_area_m2 = dem.cell_size_m ** 2
 
-    # Create a uniform runoff grid (lumped CN → same runoff everywhere)
-    runoff_grid_mm = np.full(
-        (n_rows, n_cols), runoff_result.runoff_mm, dtype=np.float64
+    # Get Curve Number grid
+    from src.gis.provider import gis_status
+    if gis_status == "REAL DATA" and curve_number is None:
+        cn_grid = provider.get_curve_number_grid()
+        cn_array = cn_grid.cn_array
+    else:
+        # Backward-compatible uniform CN grid
+        cn_array = np.full((n_rows, n_cols), cn, dtype=np.float64)
+
+    # ------------------------------------------------------------------
+    # 3. Calculate Spatially Distributed Runoff Grid
+    # ------------------------------------------------------------------
+    S = np.where(cn_array > 0, (25400.0 / cn_array) - 254.0, 0.0)
+    Ia = 0.2 * S
+    runoff_grid_mm = np.where(
+        rainfall_depth_mm > Ia,
+        ((rainfall_depth_mm - Ia) ** 2) / (rainfall_depth_mm + 0.8 * S),
+        0.0
     )
 
     # ------------------------------------------------------------------
-    # 4. Surface Water Accumulation (reuses existing model)
+    # 4. Surface Water Accumulation (with DEM-based flow routing if real mode is active)
     #    We use the configured temporal resolution as the timestep and
     #    accumulate over (forecast_minutes / temporal_resolution) steps.
     # ------------------------------------------------------------------
@@ -115,10 +123,19 @@ def run_flood_pipeline(
     # Distribute the total runoff evenly across time steps
     runoff_per_step_mm = runoff_grid_mm / n_steps
 
-    model = SurfaceAccumulationModel(
-        cell_area_m2=cell_area_m2,
-        timestep_seconds=timestep_seconds,
-    )
+    from src.gis.provider import gis_status
+    if gis_status == "REAL DATA":
+        model = SurfaceAccumulationModel(
+            cell_area_m2=cell_area_m2,
+            timestep_seconds=timestep_seconds,
+            dem_elevation_m=dem.elevation_m,
+            cell_size_m=dem.cell_size_m,
+        )
+    else:
+        model = SurfaceAccumulationModel(
+            cell_area_m2=cell_area_m2,
+            timestep_seconds=timestep_seconds,
+        )
 
     for _ in range(n_steps):
         model.step(runoff_per_step_mm)
@@ -150,17 +167,53 @@ def run_flood_pipeline(
     flooded_cell_count = int(np.sum(depth_cm > settings.risk_threshold_safe_cm))
     high_risk_count = int(np.sum(depth_cm > settings.risk_threshold_watch_cm))
 
+    # Calculate average runoff depth (mm) for reporting
+    mean_runoff_mm = float(np.mean(runoff_grid_mm))
+
+    road_depths = {}
+    node_depths = {}
+    if gis_status == "REAL DATA":
+        lat_span = dem.study_area.max_lat - dem.study_area.min_lat
+        lon_span = dem.study_area.max_lon - dem.study_area.min_lon
+        
+        try:
+            roads = provider.get_road_network()
+            for seg in roads.segments:
+                mid_lat = (seg.start_lat + seg.end_lat) / 2.0
+                mid_lon = (seg.start_lon + seg.end_lon) / 2.0
+                r = int(((dem.study_area.max_lat - mid_lat) / lat_span) * n_rows) if lat_span > 0 else 0
+                c = int(((mid_lon - dem.study_area.min_lon) / lon_span) * n_cols) if lon_span > 0 else 0
+                r = max(0, min(n_rows - 1, r))
+                c = max(0, min(n_cols - 1, c))
+                road_depths[seg.road_id] = round(float(depth_cm[r, c]), 2)
+        except Exception as e:
+            logger.error(f"Failed to calculate road depths in pipeline: {e}")
+            
+        try:
+            drainage = provider.get_drainage_network()
+            for node in drainage.nodes:
+                r = int(((dem.study_area.max_lat - node.latitude) / lat_span) * n_rows) if lat_span > 0 else 0
+                c = int(((node.longitude - dem.study_area.min_lon) / lon_span) * n_cols) if lon_span > 0 else 0
+                r = max(0, min(n_rows - 1, r))
+                c = max(0, min(n_cols - 1, c))
+                node_depths[node.node_id] = round(float(depth_cm[r, c]), 2)
+        except Exception as e:
+            logger.error(f"Failed to calculate node depths in pipeline: {e}")
+
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "rainfall_mm_hr": round(rainfall_mm_hr, 2),
         "forecast_minutes": forecast_minutes,
         "curve_number": cn,
-        "runoff_depth_mm": round(runoff_result.runoff_mm, 4),
+        "runoff_depth_mm": round(mean_runoff_mm, 4),
         "max_depth_cm": round(max_depth_cm, 2),
         "mean_depth_cm": round(mean_depth_cm, 2),
         "flooded_cell_count": flooded_cell_count,
         "high_risk_count": high_risk_count,
         "high_risk_locations": high_risk_locations,
         "grid_shape": [n_rows, n_cols],
-        "data_status": f"CALCULATED (GIS grid: {_SYNTHETIC_TAG})",
+        "data_status": f"CALCULATED ({dem.data_source})",
+        "road_depths": road_depths,
+        "node_depths": node_depths,
     }
+

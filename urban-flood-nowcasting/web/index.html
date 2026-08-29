@@ -44,10 +44,25 @@
         <!-- Sidebar Control Panel -->
         <aside class="control-panel">
             <!-- Warning Disclaimer -->
-            <div class="demo-disclaimer">
+            <div class="demo-disclaimer" id="gis-demo-disclaimer">
                 <strong>DEMO / SYNTHETIC GIS DATA</strong><br>
                 Not real-time emergency flood observations
             </div>
+
+            <!-- GIS Data Status panel (Phase 11) -->
+            <section class="panel-section" id="gis-status-panel" style="margin-bottom: 15px;">
+                <div class="section-title">GIS Data Provenance</div>
+                <div class="gis-status-list" style="font-size: 11px; line-height: 1.5; color: #cbd5e1; background: #1e293b; padding: 10px; border-radius: 6px; border: 1px solid #334155;">
+                    <div><strong>GIS Mode:</strong> <span id="gis-status-overall" style="font-weight: bold; color: #ef4444;">Loading...</span></div>
+                    <div><strong>DEM:</strong> <span id="gis-status-dem">Loading...</span></div>
+                    <div><strong>Roads:</strong> <span id="gis-status-roads">Loading...</span></div>
+                    <div><strong>Drainage:</strong> <span id="gis-status-drainage">Loading...</span></div>
+                    <div><strong>Land Cover:</strong> <span id="gis-status-landuse">Loading...</span></div>
+                    <hr style="border-color: #334155; margin: 6px 0;">
+                    <div><strong>Processing CRS:</strong> <span id="gis-status-crs">Loading...</span></div>
+                    <div><strong>DEM Resolution:</strong> <span id="gis-status-res">Loading...</span></div>
+                </div>
+            </section>
 
             <!-- KPI Dashboard Summary -->
             <section class="panel-section">

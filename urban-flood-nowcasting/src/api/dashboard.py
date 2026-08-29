@@ -116,3 +116,134 @@ def post_simulate_flood(payload: FloodSimulationRequest = Body(...)):
             content={"error": str(exc)},
         )
 
+
+@router.get("/gis/info")
+def get_gis_info():
+    """
+    Returns spatial reference system (CRS), bounds, resolution, and data sources.
+    """
+    try:
+        from src.gis.provider import gis_status, gis_fallback_reason
+        provider = get_gis_provider()
+        dem = provider.get_dem()
+        study = provider.get_study_area()
+        available_layers = ["dem", "landcover", "roads", "buildings", "drainage"]
+        return {
+            "crs": study.crs,
+            "bounds": {
+                "min_lat": study.min_lat,
+                "max_lat": study.max_lat,
+                "min_lon": study.min_lon,
+                "max_lon": study.max_lon,
+            },
+            "dem_resolution_m": dem.cell_size_m,
+            "dem_shape": [dem.n_rows, dem.n_cols],
+            "data_sources": {
+                "dem": dem.data_source,
+                "curve_number": provider.get_curve_number_grid().data_source,
+                "roads": provider.get_road_network().data_source,
+                "drainage": provider.get_drainage_network().data_source,
+            },
+            "available_layers": available_layers,
+            "gis_status": gis_status,
+            "gis_fallback_reason": gis_fallback_reason,
+        }
+    except Exception as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"error": str(exc)},
+        )
+
+
+@router.get("/gis/roads")
+def get_gis_roads():
+    """
+    Returns the road network as a GeoJSON FeatureCollection.
+    """
+    try:
+        provider = get_gis_provider()
+        roads = provider.get_road_network()
+        features = []
+        for seg in roads.segments:
+            features.append({
+                "type": "Feature",
+                "properties": {
+                    "id": seg.road_id,
+                    "name": seg.road_name,
+                    "length_m": seg.length_m,
+                },
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [
+                        [seg.start_lon, seg.start_lat],
+                        [seg.end_lon, seg.end_lat]
+                    ]
+                }
+            })
+        return {
+            "type": "FeatureCollection",
+            "features": features,
+            "data_source": roads.data_source
+        }
+    except Exception as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"error": str(exc)},
+        )
+
+
+@router.get("/gis/drainage")
+def get_gis_drainage():
+    """
+    Returns the drainage network pipes and nodes as a GeoJSON FeatureCollection.
+    """
+    try:
+        provider = get_gis_provider()
+        drainage = provider.get_drainage_network()
+        features = []
+        node_coords = {n.node_id: (n.longitude, n.latitude) for n in drainage.nodes}
+        for edge in drainage.edges:
+            start_coord = node_coords.get(edge.from_node)
+            end_coord = node_coords.get(edge.to_node)
+            if start_coord and end_coord:
+                features.append({
+                    "type": "Feature",
+                    "properties": {
+                        "id": edge.edge_id,
+                        "type": "conduit",
+                        "from_node": edge.from_node,
+                        "to_node": edge.to_node,
+                        "diameter_m": edge.diameter_m,
+                        "length_m": edge.length_m,
+                        "capacity_m3_s": edge.capacity_m3_s,
+                    },
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [start_coord, end_coord]
+                    }
+                })
+        for node in drainage.nodes:
+            features.append({
+                "type": "Feature",
+                "properties": {
+                    "id": node.node_id,
+                    "type": "node",
+                    "elevation_m": node.elevation_m,
+                    "capacity_m3_s": node.capacity_m3_s,
+                },
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [node.longitude, node.latitude]
+                }
+            })
+        return {
+            "type": "FeatureCollection",
+            "features": features,
+            "data_source": drainage.data_source
+        }
+    except Exception as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"error": str(exc)},
+        )
+

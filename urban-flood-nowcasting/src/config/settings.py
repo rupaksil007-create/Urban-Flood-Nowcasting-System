@@ -45,10 +45,13 @@ class Settings(BaseSettings):
     
     # GIS Provider Settings
     gis_provider_type: str = Field(default="synthetic", description="Active GIS data provider: 'synthetic' or 'real'")
-    real_dem_filename: str = Field(default="sector_v_dem.tif", description="Real DEM GeoTIFF filename inside data_dir")
-    real_roads_filename: str = Field(default="sector_v_roads.geojson", description="Real Roads GeoJSON filename inside data_dir")
-    real_drainage_filename: str = Field(default="sector_v_drainage.geojson", description="Real Drainage GeoJSON filename inside data_dir")
-    real_buildings_filename: str = Field(default="sector_v_buildings.geojson", description="Real Buildings GeoJSON filename inside data_dir")
+    gis_data_root: str = Field(default="D:\\coding\\GIS", description="Root directory of the real GIS datasets")
+    real_dem_filename: str = Field(default="data/processed/elevation/sector5_dem.tif", description="Real DEM GeoTIFF path relative to gis_data_root")
+    real_roads_filename: str = Field(default="data/processed/osm/sector5_roads.gpkg", description="Real Roads GPKG path relative to gis_data_root")
+    real_drainage_pipes_filename: str = Field(default="data/archive/synthetic/other/synthetic_pipes.gpkg", description="Drainage pipes GPKG path relative to gis_data_root")
+    real_drainage_manholes_filename: str = Field(default="data/archive/synthetic/other/synthetic_manholes.gpkg", description="Drainage manholes GPKG path relative to gis_data_root")
+    real_buildings_filename: str = Field(default="data/processed/osm/sector5_buildings.gpkg", description="Real Buildings GPKG path relative to gis_data_root")
+    real_landcover_filename: str = Field(default="data/processed/landcover/sector5_landcover.tif", description="Real Land Cover GeoTIFF path relative to gis_data_root")
     
     # File Paths
     data_dir: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../data"))

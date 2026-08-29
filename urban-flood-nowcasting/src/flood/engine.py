@@ -87,8 +87,11 @@ class NowcastSimulationEngine:
 
         # Initialize Coupled 1D/2D Engine
         timestep_seconds = timestep_minutes * 60.0
+        from src.drainage.network import build_drainage_network_from_gis
+        routing_net = build_drainage_network_from_gis(self.drainage_network, self.dem)
         coupler = SurfaceDrainageCoupler(
             dem=self.dem,
+            drainage_network=routing_net,
             timestep_seconds=timestep_seconds,
         )
 
