@@ -40,7 +40,8 @@ def validate_surface_model_inputs(
     runoff_depth_mm: np.ndarray,
     cell_area_m2: float,
     timestep_seconds: float,
-    initial_water_depth_m: Optional[np.ndarray] = None
+    initial_water_depth_m: Optional[np.ndarray] = None,
+    dem_elevation_m: Optional[np.ndarray] = None,
 ) -> None:
     """
     Performs comprehensive validation for all inputs to the surface accumulation model.
@@ -50,6 +51,7 @@ def validate_surface_model_inputs(
         cell_area_m2 (float): Area of each grid cell in square metres.
         timestep_seconds (float): Length of the time step in seconds.
         initial_water_depth_m (np.ndarray, optional): 2D grid of initial surface water depth in metres.
+        dem_elevation_m (np.ndarray, optional): 2D grid of ground surface elevation in metres.
         
     Raises:
         ValidationError/TypeError/ValueError: If any input fails validation.
@@ -64,9 +66,20 @@ def validate_surface_model_inputs(
     if initial_water_depth_m is not None:
         validate_grid_array(initial_water_depth_m, "initial_water_depth_m")
         
-        # 4. Check that initial grid dimensions match runoff grid
+        # Check that initial grid dimensions match runoff grid
         if initial_water_depth_m.shape != runoff_depth_mm.shape:
             raise ValueError(
                 f"initial_water_depth_m shape {initial_water_depth_m.shape} "
+                f"must match runoff_depth_mm shape {runoff_depth_mm.shape}"
+            )
+            
+    # 4. Validate dem_elevation_m array if provided
+    if dem_elevation_m is not None:
+        validate_grid_array(dem_elevation_m, "dem_elevation_m")
+        
+        # Check that DEM grid dimensions match runoff grid
+        if dem_elevation_m.shape != runoff_depth_mm.shape:
+            raise ValueError(
+                f"dem_elevation_m shape {dem_elevation_m.shape} "
                 f"must match runoff_depth_mm shape {runoff_depth_mm.shape}"
             )
