@@ -114,6 +114,7 @@ env/
 .env
 .env.local
 .env.*
+!.env.example
 
 # Project specific data directories (ignore all raw data, allow sample metadata structure)
 data/raw/*

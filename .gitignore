@@ -1,0 +1,28 @@
+# Root .gitignore for Urban-Flood-Nowcasting-System
+
+# Python virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Local GIS Data directories (exclude from git tracking)
+GIS_DATA/
+GIS_DATA_TEMP/
+
+# Environment configurations and secrets
+.env
+.env.*
+!.env.example
+
+# Python byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# IDE configurations
+.idea/
+.vscode/
+*.swp
+*.swo
