@@ -7,7 +7,9 @@ env/
 ENV/
 
 # Local GIS Data directories (exclude from git tracking)
-GIS_DATA/
+# REAL GIS runtime dataset — intentionally committed
+!GIS_DATA/
+!GIS_DATA/**
 GIS_DATA_TEMP/
 
 # Environment configurations and secrets
