@@ -55,3 +55,41 @@ class TestSimulationAPI:
         assert "mean_depth_cm" in data
         assert "runoff_depth_mm" in data
         assert "high_risk_locations" in data
+        assert "data_status" in data
+        assert "road_depths" in data
+        assert "node_depths" in data
+
+    def test_get_flood_current_spatial_grid_output(self):
+        """Verify the 2D surface-water depth grid is returned in a clean, frontend-safe format."""
+        response = client.get("/api/flood/current?rainfall_mm_hr=45&forecast_minutes=60")
+        assert response.status_code == 200
+        data = response.json()
+
+        # 1. Grid dimension and shape fields
+        assert "n_rows" in data
+        assert "n_cols" in data
+        assert "grid_shape" in data
+        assert isinstance(data["n_rows"], int) and data["n_rows"] > 0
+        assert isinstance(data["n_cols"], int) and data["n_cols"] > 0
+        assert data["grid_shape"] == [data["n_rows"], data["n_cols"]]
+
+        # 2. Geographic bounds
+        assert "bounds" in data
+        bounds = data["bounds"]
+        assert "min_lat" in bounds and "max_lat" in bounds
+        assert "min_lon" in bounds and "max_lon" in bounds
+        assert bounds["min_lat"] < bounds["max_lat"]
+        assert bounds["min_lon"] < bounds["max_lon"]
+
+        # 3. 2D depth grid in cm (JSON-compatible lists, not numpy arrays)
+        assert "depth_grid" in data or "depth_grid_cm" in data
+        depth_grid = data.get("depth_grid_cm") or data.get("depth_grid")
+        assert isinstance(depth_grid, list)
+        assert len(depth_grid) == data["n_rows"]
+        for row in depth_grid:
+            assert isinstance(row, list)
+            assert len(row) == data["n_cols"]
+            for cell_val in row:
+                assert isinstance(cell_val, (int, float))
+                assert cell_val >= 0.0
+

@@ -3,8 +3,8 @@
  *
  * Dashboard Application Engine:
  * - Real OpenStreetMap Basemap (Salt Lake Sector V, Kolkata)
- * - Spatial Flood Depth & Risk Overlays
- * - Interactive Risk Location Popups
+ * - 2D Surface Water Depth Grid (Calculated from DEM overland flow routing)
+ * - Interactive Grid Cell Popups with depth, classification, and horizon
  * - Real API Integration via GET /api/flood/current
  * - Timeline Animation & Scrubbing
  * - Robust Defensive Number Formatting (Zero NaN Guarantee)
@@ -33,130 +33,52 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 let gisInfo = null;
 let roadsLayer = null;
 let drainageLayer = null;
-let zoneLayerGroup = L.layerGroup().addTo(map);
+let floodGridLayerGroup = L.layerGroup().addTo(map);
+let currentSimulationData = null;
+
+// Clearly visible map badge indicator for 2D DEM Surface Flow
+const surfaceFlowControl = L.control({ position: "topright" });
+surfaceFlowControl.onAdd = function () {
+    const div = L.DomUtil.create("div", "surface-flow-badge");
+    div.id = "surface-flow-map-badge";
+    div.innerHTML = `
+        <div style="background: rgba(15, 23, 42, 0.92); color: #f8fafc; padding: 8px 12px; border-radius: 6px; font-size: 11px; border: 1px solid #38bdf8; box-shadow: 0 4px 12px rgba(0,0,0,0.4); line-height: 1.4;">
+            <div style="font-weight: 800; color: #38bdf8; letter-spacing: 0.5px; display:flex; align-items:center; gap:5px;">
+                <span>🌊 2D SURFACE FLOW — CALCULATED FROM DEM</span>
+            </div>
+            <div id="badge-data-status" style="font-size: 10px; font-weight: 600; color: #fbbf24; margin-top: 3px;">
+                SYNTHETIC DEMO DATA — NOT REAL GIS DATA
+            </div>
+        </div>
+    `;
+    return div;
+};
+surfaceFlowControl.addTo(map);
 
 // ---------------------------------------------------------------------------
-// 2. Synthetic Flood-Risk Zone Definitions (Sector V) - Fallback ONLY
-// ---------------------------------------------------------------------------
-const SYNTHETIC_ZONES = [
-    {
-        id: 1,
-        name: "CK Market Underpass",
-        lat: 22.5780,
-        lng: 88.4310,
-        radius: 80,
-        baseDepthCm: 18,
-        riskLevel: "Watch",
-    },
-    {
-        id: 2,
-        name: "Karunamoyee Bus Stand & Concourse",
-        lat: 22.5735,
-        lng: 88.4285,
-        radius: 100,
-        baseDepthCm: 22,
-        riskLevel: "Severe Flood Risk",
-    },
-    {
-        id: 3,
-        name: "Sector V Roundabout Junction",
-        lat: 22.5720,
-        lng: 88.4340,
-        radius: 65,
-        baseDepthCm: 8,
-        riskLevel: "Watch",
-    },
-    {
-        id: 4,
-        name: "Webel Bhavan Junction",
-        lat: 22.5770,
-        lng: 88.4350,
-        radius: 55,
-        baseDepthCm: 4,
-        riskLevel: "Safe",
-    },
-    {
-        id: 5,
-        name: "SDF Power Substation Area",
-        lat: 22.5695,
-        lng: 88.4300,
-        radius: 70,
-        baseDepthCm: 11,
-        riskLevel: "Watch",
-    },
-    {
-        id: 6,
-        name: "EP Block Park Low Point",
-        lat: 22.5755,
-        lng: 88.4380,
-        radius: 85,
-        baseDepthCm: 16,
-        riskLevel: "Flood Risk",
-    },
-    {
-        id: 7,
-        name: "Technopolis Crossing Underpass",
-        lat: 22.5710,
-        lng: 88.4270,
-        radius: 90,
-        baseDepthCm: 26,
-        riskLevel: "Severe Flood Risk",
-    },
-    {
-        id: 8,
-        name: "Module Plaza Lane",
-        lat: 22.5740,
-        lng: 88.4360,
-        radius: 50,
-        baseDepthCm: 5,
-        riskLevel: "Safe",
-    },
-    {
-        id: 9,
-        name: "Salt Lake Stadium Road Crossing",
-        lat: 22.5685,
-        lng: 88.4330,
-        radius: 95,
-        baseDepthCm: 15,
-        riskLevel: "Flood Risk",
-    },
-    {
-        id: 10,
-        name: "Unitech Infospace Entry Gate",
-        lat: 22.5760,
-        lng: 88.4260,
-        radius: 60,
-        baseDepthCm: 9,
-        riskLevel: "Watch",
-    },
-    {
-        id: 11,
-        name: "Kestopur Canal Bridge Outfall",
-        lat: 22.5800,
-        lng: 88.4320,
-        radius: 110,
-        baseDepthCm: 32,
-        riskLevel: "Severe Flood Risk",
-    },
-];
-
-// ---------------------------------------------------------------------------
-// 3. Helper Functions & Risk Colors
+// 2. Helper Functions & Risk Colors
 // ---------------------------------------------------------------------------
 function riskColor(level) {
     switch (level) {
-        case "Safe":               return "#10b981";
-        case "Watch":              return "#f59e0b";
-        case "Flood Risk":         return "#f97316";
-        case "Severe Flood Risk":  return "#ef4444";
-        default:                   return "#64748b";
+        case "Safe":
+            return "#10b981";
+        case "Moderate / Watch":
+        case "Watch":
+            return "#f59e0b";
+        case "High Flood Risk":
+        case "Flood Risk":
+            return "#f97316";
+        case "Severe Flood Risk":
+            return "#ef4444";
+        default:
+            return "#64748b";
     }
 }
 
 function classifyDepth(depthCm) {
-    if (depthCm <= 2.0)  return "Safe";
-    if (depthCm <= 10.0) return "Watch";
-    if (depthCm <= 25.0) return "Flood Risk";
+    if (depthCm <= 5.0)  return "Safe";
+    if (depthCm <= 15.0) return "Moderate / Watch";
+    if (depthCm <= 30.0) return "High Flood Risk";
     return "Severe Flood Risk";
 }
 
@@ -179,7 +101,7 @@ function formatInt(val) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Timeline Slider & Mapping
+// 3. Timeline Slider & Mapping
 // ---------------------------------------------------------------------------
 const TIMELINE_MINUTES = [0, 30, 60, 90, 120, 180];
 
@@ -194,48 +116,92 @@ function getSelectedRainfall() {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Zone & Map Rendering
+// 4. 2D Surface Flow Depth Grid Rendering (Calculated from DEM)
 // ---------------------------------------------------------------------------
-function scaledDepth(zone, rainfallMmHr, forecastMin) {
-    const rainfallFactor  = rainfallMmHr / 45.0;
-    const timelineFactor  = Math.max(forecastMin / 60.0, 0.2);
-    return Math.round(zone.baseDepthCm * rainfallFactor * timelineFactor * 10) / 10;
-}
+function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
+    floodGridLayerGroup.clearLayers();
 
-function renderZones(rainfallMmHr, forecastMin) {
-    zoneLayerGroup.clearLayers();
+    if (!apiData) return;
 
-    // Skip synthetic circles if Real GIS Mode is active
-    if (gisInfo && gisInfo.gis_status === "REAL DATA") {
+    const grid = apiData.depth_grid_cm || apiData.depth_grid;
+    const bounds = apiData.bounds;
+
+    if (!grid || !Array.isArray(grid) || grid.length === 0 || !bounds) {
         return;
     }
 
-    SYNTHETIC_ZONES.forEach((zone) => {
-        const depth = scaledDepth(zone, rainfallMmHr, forecastMin);
-        const level = classifyDepth(depth);
-        const color = riskColor(level);
+    const nRows = apiData.n_rows || grid.length;
+    const nCols = apiData.n_cols || (grid[0] ? grid[0].length : 0);
 
-        const circle = L.circle([zone.lat, zone.lng], {
-            radius: zone.radius,
-            color: color,
-            fillColor: color,
-            fillOpacity: 0.38,
-            weight: 2,
-        });
+    if (nRows === 0 || nCols === 0) return;
 
-        circle.bindPopup(
-            `<h4>${zone.name}</h4>
-             <p><strong>Risk Level:</strong> <span style="color:${color};font-weight:700;">${level}</span></p>
-             <p><strong>Predicted Water Depth:</strong> ${depth} cm</p>
-             <p><strong>Forecast Horizon:</strong> T + ${forecastMin} min</p>
-             <p><strong>Rainfall Rate:</strong> ${rainfallMmHr} mm/hr</p>
-             <p style="color:#fbbf24;font-size:10px;margin-top:6px;">
-               DEMO / SYNTHETIC GIS DATA
-             </p>`
-        );
+    const latStep = (bounds.max_lat - bounds.min_lat) / nRows;
+    const lonStep = (bounds.max_lon - bounds.min_lon) / nCols;
+    const isSynthetic = !gisInfo || gisInfo.gis_status !== "REAL DATA";
+    const provenanceTag = isSynthetic
+        ? "SYNTHETIC DEMO DATA — NOT REAL GIS DATA"
+        : "REAL GIS DEM DATA";
 
-        zoneLayerGroup.addLayer(circle);
-    });
+    for (let r = 0; r < nRows; r++) {
+        const rowDepths = grid[r];
+        if (!rowDepths) continue;
+
+        const north = bounds.max_lat - r * latStep;
+        const south = bounds.max_lat - (r + 1) * latStep;
+
+        for (let c = 0; c < nCols; c++) {
+            const depth = typeof rowDepths[c] === "number" ? rowDepths[c] : 0.0;
+            const level = classifyDepth(depth);
+            const color = riskColor(level);
+
+            const west = bounds.min_lon + c * lonStep;
+            const east = bounds.min_lon + (c + 1) * lonStep;
+
+            // Opacity scaling based on depth category
+            let fillOpacity = 0.30;
+            let weight = 0.3;
+            if (depth > 30.0) {
+                fillOpacity = 0.85;
+                weight = 0.8;
+            } else if (depth > 15.0) {
+                fillOpacity = 0.70;
+                weight = 0.6;
+            } else if (depth > 5.0) {
+                fillOpacity = 0.52;
+                weight = 0.4;
+            } else if (depth <= 0.0) {
+                fillOpacity = 0.12;
+            }
+
+            const rect = L.rectangle([[south, west], [north, east]], {
+                color: color,
+                fillColor: color,
+                fillOpacity: fillOpacity,
+                weight: weight,
+                opacity: 0.5,
+            });
+
+            rect.bindPopup(`
+                <div style="font-family: inherit; font-size: 12px; color: #1e293b; min-width: 200px; line-height: 1.45;">
+                    <h4 style="margin: 0 0 6px 0; font-size: 13px; font-weight: 700; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
+                        Surface Water Depth
+                    </h4>
+                    <div style="font-size: 10px; font-weight: 700; color: #0284c7; margin-bottom: 6px; letter-spacing: 0.3px;">
+                        2D SURFACE FLOW — CALCULATED FROM DEM
+                    </div>
+                    <p style="margin: 3px 0;"><strong>Predicted Water Depth:</strong> ${depth.toFixed(1)} cm</p>
+                    <p style="margin: 3px 0;"><strong>Risk Classification:</strong> <span style="color:${color};font-weight:700;">${level}</span></p>
+                    <p style="margin: 3px 0;"><strong>Forecast Horizon:</strong> T + ${forecastMin} min</p>
+                    <p style="margin: 3px 0; color: #64748b; font-size: 11px;"><strong>Grid Cell:</strong> Row ${r}, Col ${c}</p>
+                    <div style="margin-top: 6px; padding-top: 4px; border-top: 1px dashed #cbd5e1; font-size: 10px; font-weight: 600; color: ${isSynthetic ? '#d97706' : '#059669'};">
+                        ${provenanceTag}
+                    </div>
+                </div>
+            `);
+
+            floodGridLayerGroup.addLayer(rect);
+        }
+    }
 }
 
 /**
@@ -246,7 +212,7 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
 
     // Color streets (roads) based on depth
     if (roadsLayer) {
-        roadsLayer.eachLayer(function(layer) {
+        roadsLayer.eachLayer(function (layer) {
             const segId = layer.feature.properties.id;
             const depth = roadDepths[segId] !== undefined ? roadDepths[segId] : 0.0;
             const level = classifyDepth(depth);
@@ -255,7 +221,7 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
             layer.setStyle({
                 color: color,
                 weight: depth > 10.0 ? 5 : 3,
-                opacity: 0.9
+                opacity: 0.9,
             });
 
             layer.bindPopup(
@@ -270,7 +236,7 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
 
     // Color drainage conduits and nodes (manholes)
     if (drainageLayer) {
-        drainageLayer.eachLayer(function(layer) {
+        drainageLayer.eachLayer(function (layer) {
             const feat = layer.feature;
             if (feat.properties.type === "node") {
                 const nodeId = feat.properties.id;
@@ -282,7 +248,7 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
                     fillColor: color,
                     color: color === "#10b981" ? "#0284c7" : color,
                     radius: depth > 15.0 ? 7 : 4,
-                    fillOpacity: 0.9
+                    fillOpacity: 0.9,
                 });
 
                 layer.bindPopup(
@@ -293,7 +259,6 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
                      <p><strong>Risk Classification:</strong> <span style="color:${color};font-weight:700;">${level}</span></p>`
                 );
             } else if (feat.properties.type === "conduit") {
-                // conduits use edge depths which we approximate by averaging connected nodes or default
                 const fromNode = feat.properties.from_node;
                 const toNode = feat.properties.to_node;
                 const fromDepth = nodeDepths[fromNode] || 0.0;
@@ -303,9 +268,9 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
                 const color = riskColor(level);
 
                 layer.setStyle({
-                    color: color === "#10b981" ? "#0284c7" : color, // conduits highlight in blue if safe
+                    color: color === "#10b981" ? "#0284c7" : color,
                     weight: 3,
-                    opacity: 0.8
+                    opacity: 0.8,
                 });
             }
         });
@@ -313,7 +278,7 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Update KPI Cards (Defensive: Zero NaN Guarantee)
+// 5. Update KPI Cards (Defensive: Zero NaN Guarantee)
 // ---------------------------------------------------------------------------
 function updateKPIs(rainfallMmHr, forecastMin, apiData) {
     const rain = safeNumber(rainfallMmHr) ?? 45.0;
@@ -325,20 +290,51 @@ function updateKPIs(rainfallMmHr, forecastMin, apiData) {
         document.getElementById("kpi-high-risk").textContent = formatInt(apiData.high_risk_locations ?? apiData.high_risk_count ?? 0);
         document.getElementById("kpi-runoff").textContent = formatValue(apiData.runoff_depth_mm, 1, " mm");
         document.getElementById("kpi-mean-depth").textContent = formatValue(apiData.mean_depth_cm, 1, " cm");
-    } else {
-        // Local calculation fallback
-        let maxDepth = 0;
-        let highRisk = 0;
-        SYNTHETIC_ZONES.forEach((z) => {
-            const d = scaledDepth(z, rain, forecastMin);
-            if (d > maxDepth) maxDepth = d;
-            const lvl = classifyDepth(d);
-            if (lvl === "Flood Risk" || lvl === "Severe Flood Risk") highRisk++;
-        });
-        document.getElementById("kpi-max-depth").textContent = formatValue(maxDepth, 1, " cm");
-        document.getElementById("kpi-high-risk").textContent = formatInt(highRisk);
-        document.getElementById("kpi-runoff").textContent = formatValue(rain * (forecastMin / 60.0) * 0.72, 1, " mm");
-        document.getElementById("kpi-mean-depth").textContent = formatValue(maxDepth * 0.35, 1, " cm");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6. Simulation Executor — calls GET /api/flood/current
+// ---------------------------------------------------------------------------
+async function runSimulation(rain, mins) {
+    const simStatus = document.getElementById("sim-status");
+    const simBtn = document.getElementById("run-simulation-btn");
+
+    if (simStatus) {
+        simStatus.textContent = "RUNNING SIMULATION...";
+        simStatus.className = "simulation-status loading";
+    }
+    if (simBtn) simBtn.disabled = true;
+
+    try {
+        const url = `/api/flood/current?rainfall_mm_hr=${rain}&forecast_minutes=${mins}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        currentSimulationData = data;
+
+        // Render calculated 2D DEM Surface Depth Grid
+        renderSurfaceGrid(data, rain, mins);
+        updateKPIs(rain, mins, data);
+
+        // Render real GIS flood colors on vector layers if active
+        if (gisInfo && gisInfo.gis_status === "REAL DATA") {
+            renderRealGisFlood(data.road_depths, data.node_depths);
+        }
+
+        if (simStatus) {
+            simStatus.textContent = `SIMULATION COMPLETE — ${data.data_status}`;
+            simStatus.className = "simulation-status success";
+        }
+        return data;
+    } catch (err) {
+        console.error("Simulation execution error:", err);
+        if (simStatus) {
+            simStatus.textContent = `ERROR: ${err.message}`;
+            simStatus.className = "simulation-status loading";
+        }
+    } finally {
+        if (simBtn) simBtn.disabled = false;
     }
 }
 
@@ -361,8 +357,7 @@ function updateTimelineView(index) {
     highlightTimelineLabel(index);
     const rain = getSelectedRainfall();
     const mins = TIMELINE_MINUTES[index];
-    renderZones(rain, mins);
-    updateKPIs(rain, mins, null);
+    runSimulation(rain, mins);
 }
 
 timelineSlider.addEventListener("input", () => {
@@ -383,7 +378,7 @@ if (playBtn) {
                 cur = (cur + 1) % TIMELINE_MINUTES.length;
                 timelineSlider.value = cur;
                 updateTimelineView(cur);
-            }, 1300);
+            }, 1500);
         }
     });
 }
@@ -395,49 +390,21 @@ document.querySelectorAll('input[name="rainfall-intensity"]').forEach((radio) =>
     radio.addEventListener("change", () => {
         const rain = getSelectedRainfall();
         const mins = getTimelineMinutes();
-        renderZones(rain, mins);
-        updateKPIs(rain, mins, null);
+        runSimulation(rain, mins);
     });
 });
 
 // ---------------------------------------------------------------------------
-// 9. Run Flood Simulation — calls GET /api/flood/current
+// 9. Run Flood Simulation button action
 // ---------------------------------------------------------------------------
-const simBtn    = document.getElementById("run-simulation-btn");
-const simStatus = document.getElementById("sim-status");
-
-simBtn.addEventListener("click", async () => {
-    const rain = getSelectedRainfall();
-    const mins = getTimelineMinutes();
-
-    simStatus.textContent = "RUNNING SIMULATION...";
-    simStatus.className = "simulation-status loading";
-    simBtn.disabled = true;
-
-    try {
-        const url = `/api/flood/current?rainfall_mm_hr=${rain}&forecast_minutes=${mins}`;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-
-        // Re-render zones and update KPIs from API response
-        renderZones(rain, mins);
-        updateKPIs(rain, mins, data);
-
-        // Render real GIS flood colors if available
-        if (gisInfo && gisInfo.gis_status === "REAL DATA") {
-            renderRealGisFlood(data.road_depths, data.node_depths);
-        }
-
-        simStatus.textContent = `SIMULATION COMPLETE — ${data.data_status}`;
-        simStatus.className = "simulation-status success";
-    } catch (err) {
-        simStatus.textContent = `ERROR: ${err.message}`;
-        simStatus.className = "simulation-status loading";
-    } finally {
-        simBtn.disabled = false;
-    }
-});
+const simBtn = document.getElementById("run-simulation-btn");
+if (simBtn) {
+    simBtn.addEventListener("click", async () => {
+        const rain = getSelectedRainfall();
+        const mins = getTimelineMinutes();
+        await runSimulation(rain, mins);
+    });
+}
 
 // ---------------------------------------------------------------------------
 // 10. Load Real GIS Layers and Info
@@ -453,8 +420,8 @@ async function loadGisLayers() {
                 style: {
                     color: "#475569",
                     weight: 3,
-                    opacity: 0.7
-                }
+                    opacity: 0.7,
+                },
             }).addTo(map);
         }
 
@@ -463,30 +430,30 @@ async function loadGisLayers() {
         if (drainageRes.ok) {
             const drainageGeojson = await drainageRes.json();
             if (drainageLayer) map.removeLayer(drainageLayer);
-            
+
             drainageLayer = L.geoJSON(drainageGeojson, {
-                style: function(feature) {
+                style: function (feature) {
                     if (feature.properties.type === "conduit") {
                         return {
                             color: "#0284c7",
                             weight: 2,
                             opacity: 0.6,
-                            dashArray: "4, 4"
+                            dashArray: "4, 4",
                         };
                     }
                 },
-                pointToLayer: function(feature, latlng) {
+                pointToLayer: function (feature, latlng) {
                     if (feature.properties.type === "node") {
                         return L.circleMarker(latlng, {
                             radius: 4,
                             fillColor: "#0284c7",
                             color: "#38bdf8",
                             weight: 1,
-                            fillOpacity: 0.7
+                            fillOpacity: 0.7,
                         });
                     }
                 },
-                onEachFeature: function(feature, layer) {
+                onEachFeature: function (feature, layer) {
                     if (feature.properties.type === "conduit") {
                         layer.bindPopup(
                             `<strong>Pipe: ${feature.properties.id}</strong><br>` +
@@ -503,7 +470,7 @@ async function loadGisLayers() {
                             `Intake Cap: ${feature.properties.capacity_m3_s} m³/s`
                         );
                     }
-                }
+                },
             }).addTo(map);
         }
     } catch (err) {
@@ -520,6 +487,7 @@ async function loadGisInfo() {
     const labelLanduse = document.getElementById("gis-status-landuse");
     const labelCrs = document.getElementById("gis-status-crs");
     const labelRes = document.getElementById("gis-status-res");
+    const badgeStatus = document.getElementById("badge-data-status");
 
     try {
         const response = await fetch("/api/gis/info");
@@ -527,41 +495,63 @@ async function loadGisInfo() {
         gisInfo = await response.json();
 
         // Populate panel values
-        labelOverall.textContent = gisInfo.gis_status;
-        labelDem.textContent = gisInfo.data_sources.dem;
-        labelRoads.textContent = gisInfo.data_sources.roads;
-        labelDrainage.textContent = gisInfo.data_sources.drainage;
-        labelLanduse.textContent = gisInfo.data_sources.curve_number;
-        labelCrs.textContent = gisInfo.crs;
-        labelRes.textContent = `${gisInfo.dem_resolution_m.toFixed(1)} m`;
+        if (labelOverall) labelOverall.textContent = gisInfo.gis_status;
+        if (labelDem) labelDem.textContent = gisInfo.data_sources.dem;
+        if (labelRoads) labelRoads.textContent = gisInfo.data_sources.roads;
+        if (labelDrainage) labelDrainage.textContent = gisInfo.data_sources.drainage;
+        if (labelLanduse) labelLanduse.textContent = gisInfo.data_sources.curve_number;
+        if (labelCrs) labelCrs.textContent = gisInfo.crs;
+        if (labelRes) labelRes.textContent = `${gisInfo.dem_resolution_m.toFixed(1)} m`;
 
         if (gisInfo.gis_status === "REAL DATA") {
-            labelOverall.style.color = "#10b981"; // Green
-            disclaimer.style.backgroundColor = "rgba(16, 185, 129, 0.15)";
-            disclaimer.style.borderColor = "#10b981";
-            disclaimer.innerHTML = `<strong>REAL GIS DATA ACTIVE</strong><br>Using Copernicus DEM &amp; OSM layers`;
+            if (labelOverall) labelOverall.style.color = "#10b981"; // Green
+            if (disclaimer) {
+                disclaimer.style.backgroundColor = "rgba(16, 185, 129, 0.15)";
+                disclaimer.style.borderColor = "#10b981";
+                disclaimer.innerHTML = `<strong>2D SURFACE FLOW — CALCULATED FROM DEM</strong><br><span style="color:#10b981;">REAL GIS DATA ACTIVE</span>`;
+            }
+            if (badgeStatus) {
+                badgeStatus.textContent = "REAL GIS DEM DATA";
+                badgeStatus.style.color = "#10b981";
+            }
 
             // Adjust extent to real GIS bounds
             const bounds = gisInfo.bounds;
             map.fitBounds([
                 [bounds.min_lat, bounds.min_lon],
-                [bounds.max_lat, bounds.max_lon]
+                [bounds.max_lat, bounds.max_lon],
             ]);
 
             // Load OSM and Drainage vectors
             await loadGisLayers();
         } else if (gisInfo.gis_status === "SYNTHETIC FALLBACK") {
-            labelOverall.style.color = "#f97316"; // Orange
-            disclaimer.style.backgroundColor = "rgba(249, 115, 22, 0.15)";
-            disclaimer.style.borderColor = "#f97316";
-            disclaimer.innerHTML = `<strong>SYNTHETIC FALLBACK ACTIVE</strong><br>Reason: ${gisInfo.gis_fallback_reason}`;
+            if (labelOverall) labelOverall.style.color = "#f97316"; // Orange
+            if (disclaimer) {
+                disclaimer.style.backgroundColor = "rgba(249, 115, 22, 0.15)";
+                disclaimer.style.borderColor = "#f97316";
+                disclaimer.innerHTML = `<strong>2D SURFACE FLOW — CALCULATED FROM DEM</strong><br><span style="color:#fbbf24;">SYNTHETIC DEMO DATA — NOT REAL GIS DATA</span>`;
+            }
+            if (badgeStatus) {
+                badgeStatus.textContent = "SYNTHETIC DEMO DATA — NOT REAL GIS DATA";
+                badgeStatus.style.color = "#fbbf24";
+            }
         } else {
-            labelOverall.style.color = "#94a3b8"; // Gray
+            if (labelOverall) labelOverall.style.color = "#94a3b8"; // Gray
+            if (badgeStatus) {
+                badgeStatus.textContent = "SYNTHETIC DEMO DATA — NOT REAL GIS DATA";
+                badgeStatus.style.color = "#fbbf24";
+            }
         }
     } catch (err) {
         console.error("Failed to load GIS Info metadata:", err);
-        labelOverall.textContent = "SYNTHETIC DEV MODE";
-        labelOverall.style.color = "#f59e0b"; // Yellow
+        if (labelOverall) {
+            labelOverall.textContent = "SYNTHETIC DEV MODE";
+            labelOverall.style.color = "#f59e0b"; // Yellow
+        }
+        if (badgeStatus) {
+            badgeStatus.textContent = "SYNTHETIC DEMO DATA — NOT REAL GIS DATA";
+            badgeStatus.style.color = "#fbbf24";
+        }
     }
 }
 
@@ -572,10 +562,10 @@ async function loadGisInfo() {
     const rain = getSelectedRainfall();
     const mins = getTimelineMinutes();
     highlightTimelineLabel(parseInt(timelineSlider.value, 10));
-    
+
     // Fetch and check real GIS data
     await loadGisInfo();
 
-    renderZones(rain, mins);
-    updateKPIs(rain, mins, null);
+    // Run initial simulation and render 2D depth grid
+    await runSimulation(rain, mins);
 })();

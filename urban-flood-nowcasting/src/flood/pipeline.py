@@ -170,6 +170,16 @@ def run_flood_pipeline(
     # Calculate average runoff depth (mm) for reporting
     mean_runoff_mm = float(np.mean(runoff_grid_mm))
 
+    # Convert 2D depth grid in cm to JSON-compatible list of lists of floats
+    depth_grid_list = [[round(float(val), 2) for val in row] for row in depth_cm]
+
+    bounds = {
+        "min_lat": float(dem.study_area.min_lat),
+        "max_lat": float(dem.study_area.max_lat),
+        "min_lon": float(dem.study_area.min_lon),
+        "max_lon": float(dem.study_area.max_lon),
+    }
+
     road_depths = {}
     node_depths = {}
     if gis_status == "REAL DATA":
@@ -212,6 +222,11 @@ def run_flood_pipeline(
         "high_risk_count": high_risk_count,
         "high_risk_locations": high_risk_locations,
         "grid_shape": [n_rows, n_cols],
+        "n_rows": n_rows,
+        "n_cols": n_cols,
+        "bounds": bounds,
+        "depth_grid": depth_grid_list,
+        "depth_grid_cm": depth_grid_list,
         "data_status": f"CALCULATED ({dem.data_source})",
         "road_depths": road_depths,
         "node_depths": node_depths,
