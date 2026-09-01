@@ -51,12 +51,6 @@ def get_login():
     """Serves the prototype login page."""
     return FileResponse("web/login.html")
 
-@app.get("/dashboard")
-@app.get("/dashboard/")
-def get_dashboard():
-    """Serves the existing flood dashboard."""
-    return FileResponse("web/dashboard/index.html")
-
 @app.get("/style.css")
 @app.get("/dashboard/style.css")
 def get_style():
@@ -68,6 +62,13 @@ def get_style():
 def get_app():
     """Serves the dashboard's JS file directly."""
     return FileResponse("web/dashboard/app.js")
+
+@app.get("/dashboard")
+@app.get("/dashboard/")
+@app.get("/dashboard/{model_name}")
+def get_dashboard(model_name: str = "overview"):
+    """Serves the Flood Pulse Model Explorer dashboard."""
+    return FileResponse("web/dashboard/index.html")
 
 @app.get("/health")
 def health_check():

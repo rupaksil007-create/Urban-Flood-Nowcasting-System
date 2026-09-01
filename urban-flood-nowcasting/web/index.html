@@ -12,25 +12,51 @@
     <link rel="stylesheet" href="/dashboard/style.css">
 </head>
 <body>
-    <!-- Top Navigation Header (66px) -->
+    <!-- Top Navigation Header with Model Switcher (66px) -->
     <header class="app-header">
         <div class="header-left">
-            <div class="header-brand">
+            <a href="/" class="header-brand" title="Flood Pulse Landing">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M2 12C2 12 5 6 8 6C11 6 9 18 12 18C15 18 13 6 16 6C19 6 22 12 22 12" />
                     <path d="M2 16C2 16 5 10 8 10C11 10 9 22 12 22C15 22 13 10 16 10C19 10 22 16 22 16" opacity="0.4" />
                 </svg>
                 Flood Pulse
-            </div>
+            </a>
             <div class="header-subtitle">Urban Flood Nowcasting &amp; Decision Support</div>
         </div>
 
-        <div class="header-center">
+        <!-- Central Model View Switcher Bar -->
+        <nav class="model-switcher-bar" id="model-switcher-bar" aria-label="Flood Pulse Model Explorer">
+            <button class="model-tab-btn active" data-model="overview" id="tab-overview" title="Overall flood situation at a glance">
+                <span>🌐</span>
+                <span>Overview</span>
+            </button>
+            <button class="model-tab-btn" data-model="flood" id="tab-flood" title="2D DEM overland flow & surface water depth">
+                <span>🌊</span>
+                <span>2D Flood</span>
+            </button>
+            <button class="model-tab-btn" data-model="dem" id="tab-dem" title="Copernicus 29.6m DEM elevation & terrain gradients">
+                <span>⛰️</span>
+                <span>DEM / Terrain</span>
+            </button>
+            <button class="model-tab-btn" data-model="drainage" id="tab-drainage" title="1D underground stormwater pipe graph & manholes">
+                <span>🕸️</span>
+                <span>Drainage</span>
+            </button>
+            <button class="model-tab-btn" data-model="hydraulics" id="tab-hydraulics" title="Conveyance capacity, utilization & surcharge overflow">
+                <span>⚡</span>
+                <span>Hydraulics</span>
+            </button>
+            <button class="model-tab-btn" data-model="decision" id="tab-decision" title="Operational street passability & flood-aware routing">
+                <span>🧭</span>
+                <span>Decision Support</span>
+            </button>
+        </nav>
+
+        <!-- Header Right Status & Navigation -->
+        <div class="header-right">
             <span class="header-pill">Salt Lake Sector V &bull; Kolkata</span>
             <span class="header-pill">0–3 Hour Nowcast</span>
-        </div>
-
-        <div class="header-right">
             <span class="status-badge">
                 <span class="status-dot"></span>
                 <span>Simulation Active</span>
@@ -39,26 +65,35 @@
         </div>
     </header>
 
-    <!-- Main Workspace (Sidebar ~24%, Map ~76%) -->
+    <!-- Main Workspace (Sidebar ~330px, Map ~Remaining Width, Right Panel ~280px) -->
     <div class="main-layout">
         <!-- Sidebar Control Panel -->
         <aside class="control-panel">
-            <!-- Warning Disclaimer -->
-            <div class="demo-disclaimer" id="gis-demo-disclaimer">
-                <strong>2D SURFACE FLOW — CALCULATED FROM DEM</strong><br>
-                <span>SYNTHETIC DEMO DATA — NOT REAL GIS DATA</span>
+            <!-- Active Model Banner Card -->
+            <div class="model-info-banner" id="model-info-banner">
+                <span class="model-info-badge" id="model-info-badge">🌐 OVERVIEW MODEL</span>
+                <span class="model-info-title" id="model-info-title">Situational Awareness Overview</span>
+                <span class="model-info-desc" id="model-info-desc">
+                    High-level assessment of live rainfall, surface runoff accumulation, and critical inundation hotspots across Salt Lake Sector V.
+                </span>
             </div>
 
-            <!-- GIS Data Status panel (Phase 11) -->
-            <section class="panel-section" id="gis-status-panel" style="margin-bottom: 15px;">
+            <!-- Warning / Provenance Disclaimer -->
+            <div class="demo-disclaimer" id="gis-demo-disclaimer">
+                <strong>2D SURFACE FLOW — CALCULATED FROM DEM</strong><br>
+                <span>REAL GIS DATA ACTIVE</span>
+            </div>
+
+            <!-- GIS Data Status panel -->
+            <section class="panel-section" id="gis-status-panel">
                 <div class="section-title">GIS Data Provenance</div>
-                <div class="gis-status-list" style="font-size: 11px; line-height: 1.5; color: #cbd5e1; background: #1e293b; padding: 10px; border-radius: 6px; border: 1px solid #334155;">
-                    <div><strong>GIS Mode:</strong> <span id="gis-status-overall" style="font-weight: bold; color: #ef4444;">Loading...</span></div>
+                <div class="gis-status-list" style="font-size: 11px; line-height: 1.5; color: #cbd5e1; background: #1e293b; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155;">
+                    <div><strong>GIS Mode:</strong> <span id="gis-status-overall" style="font-weight: bold; color: #10b981;">Loading...</span></div>
                     <div><strong>DEM:</strong> <span id="gis-status-dem">Loading...</span></div>
                     <div><strong>Roads:</strong> <span id="gis-status-roads">Loading...</span></div>
                     <div><strong>Drainage:</strong> <span id="gis-status-drainage">Loading...</span></div>
                     <div><strong>Land Cover:</strong> <span id="gis-status-landuse">Loading...</span></div>
-                    <hr style="border-color: #334155; margin: 6px 0;">
+                    <hr style="border-color: #334155; margin: 5px 0;">
                     <div><strong>Processing CRS:</strong> <span id="gis-status-crs">Loading...</span></div>
                     <div><strong>DEM Resolution:</strong> <span id="gis-status-res">Loading...</span></div>
                 </div>
@@ -66,7 +101,7 @@
 
             <!-- KPI Dashboard Summary -->
             <section class="panel-section">
-                <div class="section-title">Current Forecast</div>
+                <div class="section-title">Current Forecast KPIs</div>
                 <div class="kpi-grid">
                     <div class="kpi-card">
                         <span class="kpi-label">Rainfall</span>
@@ -123,12 +158,12 @@
                 <button id="run-simulation-btn" class="primary-btn">
                     Run Flood Simulation
                 </button>
-                <div id="sim-status" class="simulation-status">ENGINE READY</div>
+                <div id="sim-status" class="simulation-status">ENGINE READY &bull; REAL DATA</div>
             </section>
 
             <!-- Timeline Control -->
             <section class="panel-section timeline-section">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <div class="section-title" style="margin:0;">Simulation Timeline</div>
                     <button id="play-pause-btn" class="play-btn">&#9654; Play</button>
                 </div>
@@ -153,10 +188,41 @@
                 </div>
             </section>
 
-            <!-- Flood Risk Legend -->
+            <!-- Decision Support Route Planner Widget (shown on Decision Support tab) -->
+            <section class="panel-section" id="decision-support-panel" style="display: none;">
+                <div class="section-title">Flood-Aware Route Inspector</div>
+                <div class="decision-support-panel">
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <label style="font-size:9px; color:#94a3b8; font-weight:700;">START POINT</label>
+                        <select id="route-start-select" class="route-select-input">
+                            <option value="sdf">SDF Building (Sector V)</option>
+                            <option value="metro">Salt Lake Sector V Metro</option>
+                            <option value="college">College More Junction</option>
+                            <option value="karunamoyee">Karunamoyee Bus Terminal</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:2px; margin-top:3px;">
+                        <label style="font-size:9px; color:#94a3b8; font-weight:700;">DESTINATION</label>
+                        <select id="route-dest-select" class="route-select-input">
+                            <option value="webel">Webel Bhavan</option>
+                            <option value="technopolis">Technopolis Complex</option>
+                            <option value="godrej">Godrej Genesis</option>
+                            <option value="rdb">RDB Boulevard</option>
+                        </select>
+                    </div>
+                    <button id="eval-route-btn" class="primary-btn" style="margin-top:5px; padding:6px; font-size:10.5px;">
+                        Inspect Route Passability
+                    </button>
+                    <div id="route-status-badge" class="route-badge" style="margin-top:3px;">
+                        Safe Route Corridor Active &bull; <span id="route-depth-val">3.2 cm</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Model Dynamic Legend -->
             <section class="panel-section legend-section">
-                <div class="section-title">Flood Depth Legend</div>
-                <div class="legend-list">
+                <div class="section-title" id="legend-title">Flood Depth Legend</div>
+                <div class="legend-list" id="legend-list">
                     <div class="legend-item">
                         <span class="legend-color safe-color"></span>
                         <span class="legend-text">0–5 cm &bull; Low / Safe</span>
@@ -177,8 +243,75 @@
             </section>
         </aside>
 
-        <!-- Main Map Area (Takes full remaining width) -->
+        <!-- Main Map Area (Dominant Center Viewport) -->
         <main id="map" class="map-container"></main>
+
+        <!-- Right-Side Analytics Panel (Model-Specific Details) -->
+        <aside class="right-panel" id="right-panel">
+            <div class="analytics-card">
+                <div class="analytics-title" id="right-panel-model-title">Model Analytics</div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Target Area:</span>
+                    <span class="analytics-val">Sector V, Kolkata</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Active Mode:</span>
+                    <span class="analytics-val" id="right-val-mode">Overview</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Rainfall Rate:</span>
+                    <span class="analytics-val" id="right-val-rain">45 mm/hr</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Horizon:</span>
+                    <span class="analytics-val" id="right-val-horizon">T + 60 min</span>
+                </div>
+            </div>
+
+            <!-- Dynamic Model Deep-Dive Card -->
+            <div class="analytics-card" id="right-deep-dive-card">
+                <div class="analytics-title" id="right-deep-dive-title">Hydrological Summary</div>
+                <div id="right-deep-dive-body">
+                    <div class="analytics-row">
+                        <span class="analytics-key">Direct Runoff:</span>
+                        <span class="analytics-val" id="right-runoff-val">12.4 mm</span>
+                    </div>
+                    <div class="analytics-row">
+                        <span class="analytics-key">Peak Depth:</span>
+                        <span class="analytics-val" id="right-peak-val" style="color:#ef4444;">71.1 cm</span>
+                    </div>
+                    <div class="analytics-row">
+                        <span class="analytics-key">Flooded Cells:</span>
+                        <span class="analytics-val" id="right-cells-val">1672</span>
+                    </div>
+                    <div class="analytics-row">
+                        <span class="analytics-key">Surcharge Status:</span>
+                        <span class="analytics-val" id="right-surch-val" style="color:#10b981;">Normal Conveyance</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Asset Summary Card -->
+            <div class="analytics-card">
+                <div class="analytics-title">Monitored Assets</div>
+                <div class="analytics-row">
+                    <span class="analytics-key">OSM Streets:</span>
+                    <span class="analytics-val">297 segments</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Drainage Inlets:</span>
+                    <span class="analytics-val">489 nodes</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Conduit Pipes:</span>
+                    <span class="analytics-val">297 conduits</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Outfall:</span>
+                    <span class="analytics-val">Kestopur Canal</span>
+                </div>
+            </div>
+        </aside>
     </div>
 
     <!-- Leaflet JS -->

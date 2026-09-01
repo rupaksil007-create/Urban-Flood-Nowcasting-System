@@ -1,7 +1,8 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Query, Body
 from fastapi.responses import JSONResponse
+import numpy as np
 
 from src.flood.pipeline import run_flood_pipeline
 from src.flood.engine import NowcastSimulationEngine
@@ -155,6 +156,39 @@ def get_gis_info():
         )
 
 
+@router.get("/gis/dem")
+def get_gis_dem():
+    """
+    Returns the DEM elevation grid array and statistical elevation metrics.
+    """
+    try:
+        provider = get_gis_provider()
+        dem = provider.get_dem()
+        elev_arr = np.array(dem.elevation_values, dtype=float)
+        return {
+            "n_rows": dem.n_rows,
+            "n_cols": dem.n_cols,
+            "cell_size_m": round(float(dem.cell_size_m), 2),
+            "min_elevation_m": round(float(np.nanmin(elev_arr)), 2),
+            "max_elevation_m": round(float(np.nanmax(elev_arr)), 2),
+            "mean_elevation_m": round(float(np.nanmean(elev_arr)), 2),
+            "elevation_grid": dem.elevation_values,
+            "bounds": {
+                "min_lat": dem.study_area.min_lat,
+                "max_lat": dem.study_area.max_lat,
+                "min_lon": dem.study_area.min_lon,
+                "max_lon": dem.study_area.max_lon,
+            },
+            "crs": dem.study_area.crs,
+            "data_source": dem.data_source,
+        }
+    except Exception as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"error": str(exc)},
+        )
+
+
 @router.get("/gis/roads")
 def get_gis_roads():
     """
@@ -246,4 +280,64 @@ def get_gis_drainage():
             status_code=400,
             content={"error": str(exc)},
         )
+
+
+@router.get("/hydraulics/summary")
+def get_hydraulics_summary(
+    rainfall_mm_hr: float = Query(
+        default=45.0,
+        ge=0.0,
+        description="Rainfall intensity in mm/hr",
+    ),
+    forecast_minutes: int = Query(
+        default=60,
+        gt=0,
+        description="Forecast duration in minutes",
+    ),
+):
+    """
+    Returns hydraulic performance metrics and drainage stress indicators
+    calculated by the coupled 1D/2D simulation engine.
+    """
+    try:
+        provider = get_gis_provider()
+        engine = NowcastSimulationEngine(gis_provider=provider)
+        result = engine.run_nowcast(
+            default_rainfall_mm_hr=rainfall_mm_hr,
+            forecast_minutes=forecast_minutes,
+            timestep_minutes=15,
+        )
+        
+        latest_step = result["timeline"][-1] if result.get("timeline") else {}
+        drainage_sum = latest_step.get("drainage_summary", {})
+        
+        gis_drainage = provider.get_drainage_network()
+        total_pipe_cap = sum(e.capacity_m3_s for e in gis_drainage.edges)
+        total_node_cap = sum(n.capacity_m3_s for n in gis_drainage.nodes)
+
+        return {
+            "timestamp": result.get("timestamp"),
+            "rainfall_mm_hr": rainfall_mm_hr,
+            "forecast_minutes": forecast_minutes,
+            "total_inflow_m3_s": drainage_sum.get("total_inflow_m3_s", 0.0),
+            "total_conveyed_m3_s": drainage_sum.get("total_conveyed_m3_s", 0.0),
+            "total_surcharge_m3_s": drainage_sum.get("total_surcharge_m3_s", 0.0),
+            "total_outfall_discharge_m3_s": drainage_sum.get("total_outfall_discharge_m3_s", 0.0),
+            "overloaded_nodes_count": drainage_sum.get("overloaded_nodes_count", 0),
+            "overloaded_edges_count": drainage_sum.get("overloaded_edges_count", 0),
+            "overloaded_nodes": result.get("overloaded_drainage_nodes", []),
+            "surcharge_locations": result.get("surcharge_locations", []),
+            "overloaded_edges": drainage_sum.get("overloaded_edges", []),
+            "total_pipe_capacity_m3_s": round(total_pipe_cap, 2),
+            "total_node_capacity_m3_s": round(total_node_cap, 2),
+            "total_pipes": len(gis_drainage.edges),
+            "total_nodes": len(gis_drainage.nodes),
+            "data_source": gis_drainage.data_source,
+        }
+    except Exception as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"error": str(exc)},
+        )
+
 

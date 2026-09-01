@@ -93,3 +93,29 @@ class TestSimulationAPI:
                 assert isinstance(cell_val, (int, float))
                 assert cell_val >= 0.0
 
+    def test_get_gis_dem(self):
+        """Verify the DEM elevation grid endpoint."""
+        response = client.get("/api/gis/dem")
+        assert response.status_code == 200
+        data = response.json()
+        assert "n_rows" in data
+        assert "n_cols" in data
+        assert "elevation_grid" in data
+        assert "min_elevation_m" in data
+        assert "max_elevation_m" in data
+        assert "mean_elevation_m" in data
+        assert "bounds" in data
+
+    def test_get_hydraulics_summary(self):
+        """Verify the hydraulic status endpoint."""
+        response = client.get("/api/hydraulics/summary?rainfall_mm_hr=45&forecast_minutes=60")
+        assert response.status_code == 200
+        data = response.json()
+        assert "total_inflow_m3_s" in data
+        assert "total_conveyed_m3_s" in data
+        assert "total_surcharge_m3_s" in data
+        assert "overloaded_nodes_count" in data
+        assert "overloaded_edges_count" in data
+        assert "total_pipe_capacity_m3_s" in data
+
+
