@@ -52,6 +52,7 @@ let currentTimelineIndex = 2; // Default 60 min
 let playbackInterval = null;
 
 // Dedicated Leaflet Layer Groups
+const studyAreaLayerGroup = L.layerGroup().addTo(map);
 const floodGridLayerGroup = L.layerGroup();
 const roadsLayerGroup = L.layerGroup();
 const drainageLayerGroup = L.layerGroup();
@@ -107,18 +108,22 @@ function riskColor(level) {
     switch (level) {
         case "Safe":
         case "Low":
-            return "#10b981";
+        case "Negligible":
+            return "#64748b";
         case "Moderate / Watch":
         case "Moderate":
         case "Watch":
-            return "#f59e0b";
+        case "Low Risk":
+            return "#FACC15"; // Yellow (5–15 cm)
         case "High Flood Risk":
         case "High":
+        case "Moderate Risk":
         case "Flood Risk":
-            return "#f97316";
+            return "#F97316"; // Orange (15–30 cm)
         case "Severe Flood Risk":
         case "Severe":
-            return "#ef4444";
+        case "Severe Risk":
+            return "#DC2626"; // Red (>30 cm)
         default:
             return "#64748b";
     }
@@ -126,19 +131,22 @@ function riskColor(level) {
 
 function classifyDepth(depthCm) {
     const d = safeNumber(depthCm) ?? 0.0;
-    if (d <= 5.0)  return "Safe";
-    if (d <= 15.0) return "Moderate / Watch";
-    if (d <= 30.0) return "High Flood Risk";
-    return "Severe Flood Risk";
+    if (d < 5.0)  return "Safe / Negligible";
+    if (d <= 15.0) return "Low Risk";
+    if (d <= 30.0) return "Moderate Risk";
+    return "Severe Risk";
 }
 
 function getElevationColor(elevM) {
     const e = safeNumber(elevM) ?? 3.2;
-    if (e < 2.0)  return "#1e40af"; // Deep Basin / Sinks
-    if (e < 3.5)  return "#0284c7"; // Lower plain
-    if (e < 6.0)  return "#10b981"; // Medium plain
-    if (e < 12.0) return "#f59e0b"; // Higher ground
-    return "#eab308";               // Ridge / Upland
+    if (e < 2.0)  return "#EDE8DC"; // Low Elevation / Basin (Light Beige)
+    if (e <= 6.0) return "#CDBAA2"; // Medium Elevation Plain (Muted Tan)
+    return "#8E6F53";               // Higher Elevation / Ridge (Muted Brown)
+}
+
+function getElevationOpacity(elevM) {
+    // Keep DEM opacity subtle (0.25) so OSM street/building basemap remains 100% crisp and readable underneath
+    return 0.25;
 }
 
 function getTimelineMinutes() {
@@ -237,21 +245,35 @@ function updateLegendForModel(modelId) {
         case "overview":
             if (legendTitle) legendTitle.textContent = "Overview Risk Legend";
             legendList.innerHTML = `
-                <div class="legend-item">
-                    <span class="legend-color safe-color"></span>
-                    <span class="legend-text">0–5 cm &bull; Low / Safe</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">FLOOD DEPTH</div>
+                    <div class="legend-item">
+                        <span class="legend-color negligible-color"></span>
+                        <span class="legend-text">&lt; 5 cm &bull; Hidden / negligible</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color watch-color"></span>
+                        <span class="legend-text">5–15 cm &bull; Low</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color risk-color"></span>
+                        <span class="legend-text">15–30 cm &bull; Moderate</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color severe-color"></span>
+                        <span class="legend-text">&gt; 30 cm &bull; Severe</span>
+                    </div>
                 </div>
-                <div class="legend-item">
-                    <span class="legend-color watch-color"></span>
-                    <span class="legend-text">5–15 cm &bull; Moderate / Watch</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color severe-color"></span>
-                    <span class="legend-text">&gt;15 cm &bull; Critical Inundation</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#38bdf8; border-radius:50%;"></span>
-                    <span class="legend-text">Kestopur Drainage Outfall</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">INFRASTRUCTURE</div>
+                    <div class="legend-item">
+                        <span class="legend-color canal-color" style="height:3px;"></span>
+                        <span class="legend-text">Outfall / canal (Keshtopur)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color boundary-color" style="height:2px; border-top: 2px dashed #4338ca; background:none;"></span>
+                        <span class="legend-text">Salt Lake Sector V — Study Area</span>
+                    </div>
                 </div>
             `;
             break;
@@ -259,21 +281,35 @@ function updateLegendForModel(modelId) {
         case "flood":
             if (legendTitle) legendTitle.textContent = "2D Inundation Depth Legend";
             legendList.innerHTML = `
-                <div class="legend-item">
-                    <span class="legend-color safe-color"></span>
-                    <span class="legend-text">0–5 cm &bull; Low / Safe</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">FLOOD DEPTH</div>
+                    <div class="legend-item">
+                        <span class="legend-color negligible-color"></span>
+                        <span class="legend-text">&lt; 5 cm &bull; Hidden / negligible</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color watch-color"></span>
+                        <span class="legend-text">5–15 cm &bull; Low</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color risk-color"></span>
+                        <span class="legend-text">15–30 cm &bull; Moderate</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color severe-color"></span>
+                        <span class="legend-text">&gt; 30 cm &bull; Severe</span>
+                    </div>
                 </div>
-                <div class="legend-item">
-                    <span class="legend-color watch-color"></span>
-                    <span class="legend-text">5–15 cm &bull; Moderate / Watch</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color risk-color"></span>
-                    <span class="legend-text">15–30 cm &bull; High / Flood Risk</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color severe-color"></span>
-                    <span class="legend-text">&gt;30 cm &bull; Severe Flood Risk</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">INFRASTRUCTURE</div>
+                    <div class="legend-item">
+                        <span class="legend-color canal-color" style="height:3px;"></span>
+                        <span class="legend-text">Outfall / canal (Keshtopur)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color boundary-color" style="height:2px; border-top: 2px dashed #4338ca; background:none;"></span>
+                        <span class="legend-text">Salt Lake Sector V — Study Area</span>
+                    </div>
                 </div>
             `;
             break;
@@ -281,21 +317,27 @@ function updateLegendForModel(modelId) {
         case "dem":
             if (legendTitle) legendTitle.textContent = "Terrain Elevation Legend";
             legendList.innerHTML = `
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#1e40af;"></span>
-                    <span class="legend-text">&lt; 2.0 m &bull; Low Basin / Drainage Sink</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">TERRAIN &bull; Elevation / DEM (m)</div>
+                    <div class="legend-item">
+                        <span class="legend-color dem-low-color"></span>
+                        <span class="legend-text">&lt; 2.0 m &bull; Low (Light Beige)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color dem-mid-color"></span>
+                        <span class="legend-text">2.0–6.0 m &bull; Medium (Muted Tan)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color dem-high-color"></span>
+                        <span class="legend-text">&gt; 6.0 m &bull; Higher (Muted Brown)</span>
+                    </div>
                 </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#0284c7;"></span>
-                    <span class="legend-text">2.0–3.5 m &bull; Lower Urban Plain</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#10b981;"></span>
-                    <span class="legend-text">3.5–6.0 m &bull; Moderate Elevation</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#eab308;"></span>
-                    <span class="legend-text">&gt; 6.0 m &bull; Elevated Ridge / Upland</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">INFRASTRUCTURE</div>
+                    <div class="legend-item">
+                        <span class="legend-color boundary-color" style="height:2px; border-top: 2px dashed #4338ca; background:none;"></span>
+                        <span class="legend-text">Salt Lake Sector V — Study Area</span>
+                    </div>
                 </div>
             `;
             break;
@@ -303,21 +345,31 @@ function updateLegendForModel(modelId) {
         case "drainage":
             if (legendTitle) legendTitle.textContent = "Drainage Assets Legend";
             legendList.innerHTML = `
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#38bdf8; border-radius:50%;"></span>
-                    <span class="legend-text">Drainage Inlet (Surface Intake)</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">DRAINAGE NETWORK</div>
+                    <div class="legend-item">
+                        <span class="legend-color drainage-color" style="height:3px;"></span>
+                        <span class="legend-text">Drainage network conduit</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background:#38bdf8; border-radius:50%;"></span>
+                        <span class="legend-text">Drainage Inlet (Intake)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background:#818cf8; border-radius:50%;"></span>
+                        <span class="legend-text">Manhole / Junction</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color canal-color" style="height:3px;"></span>
+                        <span class="legend-text">Outfall / canal (Keshtopur)</span>
+                    </div>
                 </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#818cf8; border-radius:50%;"></span>
-                    <span class="legend-text">Manhole / Inspection Junction</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#f97316; border-radius:50%;"></span>
-                    <span class="legend-text">Terminal Outfall (Kestopur)</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#0284c7; height:4px;"></span>
-                    <span class="legend-text">Stormwater Gravity Conduit</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">INFRASTRUCTURE</div>
+                    <div class="legend-item">
+                        <span class="legend-color boundary-color" style="height:2px; border-top: 2px dashed #4338ca; background:none;"></span>
+                        <span class="legend-text">Salt Lake Sector V — Study Area</span>
+                    </div>
                 </div>
             `;
             break;
@@ -325,21 +377,31 @@ function updateLegendForModel(modelId) {
         case "hydraulics":
             if (legendTitle) legendTitle.textContent = "Hydraulic Stress Legend";
             legendList.innerHTML = `
-                <div class="legend-item">
-                    <span class="legend-color safe-color" style="height:3px;"></span>
-                    <span class="legend-text">Normal Flow (&le; 60% Capacity)</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">CONVEYANCE CAPACITY</div>
+                    <div class="legend-item">
+                        <span class="legend-color safe-color" style="height:3px;"></span>
+                        <span class="legend-text">Normal Flow (&le; 60% Capacity)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color watch-color" style="height:3.5px;"></span>
+                        <span class="legend-text">High Load (60%–90% Capacity)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color risk-color" style="height:4px;"></span>
+                        <span class="legend-text">Near Bottleneck (90%–100%)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color severe-color" style="border-radius:50%; border:2px solid #ffffff;"></span>
+                        <span class="legend-text">Surcharged Manhole (Overflow)</span>
+                    </div>
                 </div>
-                <div class="legend-item">
-                    <span class="legend-color watch-color" style="height:4px;"></span>
-                    <span class="legend-text">High Load (60%–90% Capacity)</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color risk-color" style="height:5px;"></span>
-                    <span class="legend-text">Near Bottleneck (90%–100%)</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color severe-color" style="border-radius:50%; border:2px solid #ffffff;"></span>
-                    <span class="legend-text">Surcharged Manhole (Street Overflow)</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">INFRASTRUCTURE</div>
+                    <div class="legend-item">
+                        <span class="legend-color boundary-color" style="height:2px; border-top: 2px dashed #4338ca; background:none;"></span>
+                        <span class="legend-text">Salt Lake Sector V — Study Area</span>
+                    </div>
                 </div>
             `;
             break;
@@ -347,21 +409,31 @@ function updateLegendForModel(modelId) {
         case "decision":
             if (legendTitle) legendTitle.textContent = "Road Passability Legend";
             legendList.innerHTML = `
-                <div class="legend-item">
-                    <span class="legend-color safe-color" style="height:4px;"></span>
-                    <span class="legend-text">Passable &bull; Depth &le; 5 cm (All Vehicles)</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">ROAD PASSABILITY</div>
+                    <div class="legend-item">
+                        <span class="legend-color safe-color" style="height:3px;"></span>
+                        <span class="legend-text">Passable &bull; Depth &le; 5 cm</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color watch-color" style="height:4px;"></span>
+                        <span class="legend-text">Caution &bull; Depth 5–15 cm</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color severe-color" style="height:5px;"></span>
+                        <span class="legend-text">Impassable &bull; Depth &gt; 15 cm</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color canal-color" style="height:4px;"></span>
+                        <span class="legend-text">Safe Route Corridor</span>
+                    </div>
                 </div>
-                <div class="legend-item">
-                    <span class="legend-color watch-color" style="height:5px;"></span>
-                    <span class="legend-text">Caution &bull; Depth 5–15 cm (Wet Road)</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color severe-color" style="height:6px;"></span>
-                    <span class="legend-text">Impassable &bull; Depth &gt; 15 cm (Flooded)</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color" style="background:#38bdf8; height:5px;"></span>
-                    <span class="legend-text">Safe Route Corridor</span>
+                <div class="legend-group">
+                    <div class="legend-group-title">INFRASTRUCTURE</div>
+                    <div class="legend-item">
+                        <span class="legend-color boundary-color" style="height:2px; border-top: 2px dashed #4338ca; background:none;"></span>
+                        <span class="legend-text">Salt Lake Sector V — Study Area</span>
+                    </div>
                 </div>
             `;
             break;
@@ -577,8 +649,8 @@ function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
     const provenanceTag = isSynthetic ? "SYNTHETIC DEMO DATA" : "REAL GIS DEM DATA &bull; COPERNICUS 29.6m";
 
     // Minimum meaningful water depth display threshold (in cm)
-    // Cells below this threshold are dry / negligible and remain 100% transparent.
-    const MIN_FLOOD_DISPLAY_THRESHOLD_CM = 1.0;
+    // Depths < 5.0 cm are considered shallow non-hazardous runoff and remain 100% transparent.
+    const MIN_FLOOD_DISPLAY_THRESHOLD_CM = 5.0;
 
     for (let r = 0; r < nRows; r++) {
         const rowDepths = grid[r];
@@ -590,28 +662,24 @@ function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
         for (let c = 0; c < nCols; c++) {
             const depth = typeof rowDepths[c] === "number" ? rowDepths[c] : 0.0;
             
-            // Skip non-flooded and dry cells completely to eliminate rectangular simulation box
+            // Skip non-flooded and shallow cells (<5 cm) completely — 100% transparent
             if (depth < MIN_FLOOD_DISPLAY_THRESHOLD_CM) {
                 continue;
             }
 
-            // Inundation classification & semi-transparent color ramp
-            let color = "#10b981"; // Safe Green (1–5 cm)
-            let fillOpacity = 0.38;
-            let riskTier = "Low / Safe (1–5 cm)";
+            // Inundation classification & discrete emergency-risk palette
+            let color = "#FACC15"; // Yellow (5–15 cm: Low Risk)
+            let fillOpacity = 0.50;
+            let riskTier = "Low Risk (5–15 cm)";
 
             if (depth > 30.0) {
-                color = "#ef4444"; // Severe Red (>30 cm)
-                fillOpacity = 0.82;
-                riskTier = "Severe Inundation (>30 cm)";
+                color = "#DC2626"; // Red (>30 cm: Severe Risk)
+                fillOpacity = 0.60;
+                riskTier = "Severe Risk (>30 cm)";
             } else if (depth > 15.0) {
-                color = "#f97316"; // High Orange (15–30 cm)
-                fillOpacity = 0.68;
-                riskTier = "High Flood Risk (15–30 cm)";
-            } else if (depth > 5.0) {
-                color = "#f59e0b"; // Watch Amber (5–15 cm)
-                fillOpacity = 0.52;
-                riskTier = "Moderate / Watch (5–15 cm)";
+                color = "#F97316"; // Orange (15–30 cm: Moderate Risk)
+                fillOpacity = 0.55;
+                riskTier = "Moderate Risk (15–30 cm)";
             }
 
             const west = bounds.min_lon + c * lonStep;
@@ -627,7 +695,7 @@ function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
 
             // Interactive hover highlight
             rect.on("mouseover", function () {
-                this.setStyle({ fillOpacity: Math.min(1.0, fillOpacity + 0.18) });
+                this.setStyle({ fillOpacity: Math.min(0.80, fillOpacity + 0.15) });
             });
             rect.on("mouseout", function () {
                 this.setStyle({ fillOpacity: fillOpacity });
@@ -635,7 +703,7 @@ function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
 
             rect.bindPopup(`
                 <div style="font-family: inherit; font-size: 12px; color: #f8fafc; min-width: 210px; line-height: 1.45;">
-                    <h4 style="margin: 0 0 6px 0; font-size: 13px; font-weight: 700; color: #ffffff; border-bottom: 1px solid rgba(56, 189, 248, 0.3); padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+                    <h4 style="margin: 0 0 6px 0; font-size: 13px; font-weight: 700; color: #ffffff; border-bottom: 1px solid rgba(250, 204, 21, 0.3); padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
                         <span>Surface Water Depth</span>
                         <span style="font-size: 11px; color: ${color}; font-weight: 800;">${depth.toFixed(1)} cm</span>
                     </h4>
@@ -659,7 +727,7 @@ function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. DEM Elevation Raster Rendering
+// 5. DEM Elevation Raster Rendering (Subtle Topographic Relief Tint)
 // ---------------------------------------------------------------------------
 function renderDEMLayer() {
     demLayerGroup.clearLayers();
@@ -684,6 +752,7 @@ function renderDEMLayer() {
         for (let c = 0; c < nCols; c++) {
             const elev = typeof rowElevs[c] === "number" ? rowElevs[c] : 3.2;
             const color = getElevationColor(elev);
+            const fillOpacity = getElevationOpacity(elev);
 
             const west = bounds.min_lon + c * lonStep;
             const east = bounds.min_lon + (c + 1) * lonStep;
@@ -691,23 +760,29 @@ function renderDEMLayer() {
             const rect = L.rectangle([[south, west], [north, east]], {
                 stroke: false,
                 fillColor: color,
-                fillOpacity: 0.50,
+                fillOpacity: fillOpacity,
                 interactive: true,
             });
 
             rect.on("mouseover", function () {
-                this.setStyle({ fillOpacity: 0.75 });
+                this.setStyle({ fillOpacity: 0.45 });
             });
             rect.on("mouseout", function () {
-                this.setStyle({ fillOpacity: 0.50 });
+                this.setStyle({ fillOpacity: fillOpacity });
             });
 
+            const terrainLabel = elev < 2.0 ? 'Low Elevation / Basin' : (elev <= 6.0 ? 'Medium Elevation Plain' : 'Higher Elevation / Ridge');
+
             rect.bindPopup(`
-                <h4>DEM Ground Elevation</h4>
-                <p><strong>Elevation:</strong> <span style="font-weight:700; color:#38bdf8;">${elev.toFixed(2)} m MSL</span></p>
-                <p><strong>Relief:</strong> ${elev < 2.0 ? 'Drainage Basin' : (elev < 3.5 ? 'Lower Plain' : 'Elevated Plain')}</p>
-                <p style="color:#94a3b8; font-size:10px;"><strong>Cell:</strong> Row ${r}, Col ${c}</p>
-                <div style="font-size:9.5px; color:#10b981; font-weight:700;">Copernicus 29.6m DEM</div>
+                <div style="font-family: inherit; font-size: 12px; color: #f8fafc; min-width: 205px; line-height: 1.45;">
+                    <h4 style="margin: 0 0 5px 0; font-size: 13px; font-weight: 700; color: #ffffff; border-bottom: 1px solid rgba(203, 186, 162, 0.3); padding-bottom: 4px;">
+                        Elevation / DEM (m)
+                    </h4>
+                    <p style="margin: 3px 0;"><strong>Ground Elevation:</strong> <span style="font-weight:800; color:#cdbba2;">${elev.toFixed(2)} m MSL</span></p>
+                    <p style="margin: 3px 0;"><strong>Terrain Relief:</strong> ${terrainLabel}</p>
+                    <p style="margin: 3px 0; color:#94a3b8; font-size:10.5px;"><strong>DEM Grid Cell:</strong> Row ${r}, Col ${c}</p>
+                    <div style="margin-top: 5px; padding-top: 3px; border-top: 1px dashed rgba(203, 186, 162, 0.2); font-size:9.5px; color:#10b981; font-weight:700;">Copernicus 29.6m DEM &bull; EPSG:32645</div>
+                </div>
             `);
 
             demLayerGroup.addLayer(rect);
@@ -727,12 +802,14 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
         style: function (feature) {
             const segId = feature.properties.id;
             const depth = roadDepths[segId] ?? 0.0;
-            if (depth > 15.0) {
-                return { color: "#ef4444", weight: 5, opacity: 0.95 };
+            if (depth > 30.0) {
+                return { color: "#DC2626", weight: 4.5, opacity: 0.95 };
+            } else if (depth > 15.0) {
+                return { color: "#F97316", weight: 3.5, opacity: 0.90 };
             } else if (depth > 5.0) {
-                return { color: "#f59e0b", weight: 3.5, opacity: 0.85 };
+                return { color: "#FACC15", weight: 2.5, opacity: 0.85 };
             } else {
-                return { color: "#475569", weight: 1.5, opacity: 0.4 };
+                return { color: "#64748b", weight: 1.2, opacity: 0.35 };
             }
         },
         onEachFeature: function (feature, layer) {
@@ -748,12 +825,12 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
 
     // Kestopur Canal Outfall Marker
     const outfallMarker = L.circleMarker([22.5835, 88.4350], {
-        radius: 8,
-        fillColor: "#38bdf8",
+        radius: 7,
+        fillColor: "#0284c7",
         color: "#ffffff",
         weight: 2,
         fillOpacity: 1.0,
-    }).bindPopup("<h4>Kestopur Canal Outfall</h4><p>Primary gravity stormwater receptor.</p>");
+    }).bindPopup("<h4>Keshtopur Canal Outfall</h4><p>Primary gravity stormwater drainage receptor.</p>");
     overviewLayerGroup.addLayer(outfallMarker);
 
     // Drainage Layer: 1D Graph Nodes & Pipes
@@ -764,8 +841,8 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
                 const diam = feature.properties.diameter_m || 0.6;
                 return {
                     color: "#0284c7",
-                    weight: Math.max(2, Math.min(6, Math.round(diam * 5))),
-                    opacity: 0.85,
+                    weight: Math.max(1.8, Math.min(4.5, Math.round(diam * 4))),
+                    opacity: 0.80,
                 };
             }
         },
@@ -773,16 +850,16 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
             if (feature.properties.type === "node") {
                 const nid = (feature.properties.id || "").toUpperCase();
                 let color = "#818cf8";
-                let radius = 4.5;
-                if (nid.includes("OUT")) { color = "#f97316"; radius = 7; }
-                else if (nid.includes("IN")) { color = "#38bdf8"; radius = 5; }
+                let radius = 3.5;
+                if (nid.includes("OUT")) { color = "#0284c7"; radius = 6; }
+                else if (nid.includes("IN")) { color = "#38bdf8"; radius = 4; }
 
                 return L.circleMarker(latlng, {
                     radius: radius,
                     fillColor: color,
                     color: "#ffffff",
-                    weight: 1.2,
-                    fillOpacity: 0.9,
+                    weight: 1.0,
+                    fillOpacity: 0.85,
                 });
             }
         },
@@ -816,9 +893,9 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
             if (feature.properties.type === "conduit") {
                 const isOver = overEdges.has(feature.properties.id);
                 return {
-                    color: isOver ? "#ef4444" : "#10b981",
-                    weight: isOver ? 5 : 3,
-                    opacity: 0.9,
+                    color: isOver ? "#DC2626" : "#10b981",
+                    weight: isOver ? 4.5 : 2.5,
+                    opacity: 0.85,
                     dashArray: isOver ? "6, 3" : null,
                 };
             }
@@ -827,10 +904,10 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
             if (feature.properties.type === "node") {
                 const isSurch = overNodes.has(feature.properties.id);
                 return L.circleMarker(latlng, {
-                    radius: isSurch ? 8 : 4.5,
-                    fillColor: isSurch ? "#ef4444" : "#10b981",
+                    radius: isSurch ? 7 : 3.5,
+                    fillColor: isSurch ? "#DC2626" : "#10b981",
                     color: isSurch ? "#ffffff" : "#0284c7",
-                    weight: isSurch ? 2.5 : 1,
+                    weight: isSurch ? 2.0 : 1,
                     fillOpacity: isSurch ? 1.0 : 0.8,
                 });
             }
@@ -840,14 +917,14 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
                 const isOver = overEdges.has(feature.properties.id);
                 layer.bindPopup(`
                     <h4>Conduit: ${feature.properties.id}</h4>
-                    <p><strong>Hydraulic Status:</strong> <span style="color:${isOver ? '#ef4444' : '#10b981'}; font-weight:700;">${isOver ? 'OVERLOADED &bull; CAPACITY EXCEEDED' : 'NORMAL FLOW'}</span></p>
+                    <p><strong>Hydraulic Status:</strong> <span style="color:${isOver ? '#DC2626' : '#10b981'}; font-weight:700;">${isOver ? 'OVERLOADED &bull; CAPACITY EXCEEDED' : 'NORMAL FLOW'}</span></p>
                     <p><strong>Design Capacity:</strong> ${formatValue(feature.properties.capacity_m3_s, 2, " m³/s")}</p>
                 `);
             } else if (feature.properties.type === "node") {
                 const isSurch = overNodes.has(feature.properties.id);
                 layer.bindPopup(`
                     <h4>Node: ${feature.properties.id}</h4>
-                    <p><strong>Surcharge State:</strong> <span style="color:${isSurch ? '#ef4444' : '#10b981'}; font-weight:700;">${isSurch ? 'SURCHARGED &bull; STREET OVERFLOW' : 'NORMAL'}</span></p>
+                    <p><strong>Surcharge State:</strong> <span style="color:${isSurch ? '#DC2626' : '#10b981'}; font-weight:700;">${isSurch ? 'SURCHARGED &bull; STREET OVERFLOW' : 'NORMAL'}</span></p>
                     <p><strong>Intake Threshold:</strong> ${formatValue(feature.properties.capacity_m3_s, 1, " m³/s")}</p>
                 `);
             }
@@ -860,9 +937,9 @@ function renderRealGisFlood(roadDepths, nodeDepths) {
         style: function (feature) {
             const segId = feature.properties.id;
             const depth = roadDepths[segId] ?? 0.0;
-            if (depth > 15.0) return { color: "#ef4444", weight: 5, opacity: 0.95 }; // Impassable
-            if (depth > 5.0) return { color: "#f59e0b", weight: 4, opacity: 0.90 };  // Caution
-            return { color: "#10b981", weight: 3, opacity: 0.85 };                   // Passable
+            if (depth > 15.0) return { color: "#DC2626", weight: 4.5, opacity: 0.95 }; // Impassable
+            if (depth > 5.0) return { color: "#FACC15", weight: 3.5, opacity: 0.90 };  // Caution
+            return { color: "#10b981", weight: 2.5, opacity: 0.80 };                   // Passable
         },
         onEachFeature: function (feature, layer) {
             const segId = feature.properties.id;
@@ -1079,9 +1156,20 @@ async function loadGisInfo() {
                 badgeStatus.style.color = "#10b981";
             }
 
-            // Adjust extent to real GIS bounds
+            // Adjust extent to real GIS bounds & draw clean boundary outline
             const bounds = gisInfo.bounds;
             if (bounds) {
+                studyAreaLayerGroup.clearLayers();
+                const boundaryRect = L.rectangle([[bounds.min_lat, bounds.min_lon], [bounds.max_lat, bounds.max_lon]], {
+                    fill: false,
+                    color: "#4338ca", // Dark blue / indigo outline
+                    weight: 2.2,
+                    opacity: 0.90,
+                    dashArray: "6, 6",
+                    interactive: true,
+                }).bindPopup("<h4>Salt Lake Sector V — Study Area</h4><p>Target Study Area Boundary (EPSG:32645 / WGS84)</p>");
+                studyAreaLayerGroup.addLayer(boundaryRect);
+
                 map.fitBounds([
                     [bounds.min_lat, bounds.min_lon],
                     [bounds.max_lat, bounds.max_lon],

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/dashboard/style.css">
 </head>
 <body>
-    <!-- Top Navigation Header with Model Switcher (66px) -->
+    <!-- Top Navigation Header with Model Switcher (60px) -->
     <header class="app-header">
         <div class="header-left">
             <a href="/" class="header-brand" title="Flood Pulse Landing">
@@ -22,7 +22,6 @@
                 </svg>
                 Flood Pulse
             </a>
-            <div class="header-subtitle">Urban Flood Nowcasting &amp; Decision Support</div>
         </div>
 
         <!-- Central Model View Switcher Bar -->
@@ -55,8 +54,6 @@
 
         <!-- Header Right Status & Navigation -->
         <div class="header-right">
-            <span class="header-pill">Salt Lake Sector V &bull; Kolkata</span>
-            <span class="header-pill">0–3 Hour Nowcast</span>
             <span class="status-badge">
                 <span class="status-dot"></span>
                 <span>Simulation Active</span>
@@ -71,7 +68,10 @@
         <aside class="control-panel">
             <!-- Active Model Banner Card -->
             <div class="model-info-banner" id="model-info-banner">
-                <span class="model-info-badge" id="model-info-badge">🌐 OVERVIEW MODEL</span>
+                <div class="model-info-header">
+                    <span class="model-info-badge" id="model-info-badge">🌐 OVERVIEW MODEL</span>
+                    <span class="model-info-location" id="model-info-location">📍 Salt Lake Sector V, Kolkata</span>
+                </div>
                 <span class="model-info-title" id="model-info-title">Situational Awareness Overview</span>
                 <span class="model-info-desc" id="model-info-desc">
                     High-level assessment of live rainfall, surface runoff accumulation, and critical inundation hotspots across Salt Lake Sector V.
@@ -221,23 +221,56 @@
 
             <!-- Model Dynamic Legend -->
             <section class="panel-section legend-section">
-                <div class="section-title" id="legend-title">Flood Depth Legend</div>
+                <div class="section-title" id="legend-title">Emergency Risk Legend</div>
                 <div class="legend-list" id="legend-list">
-                    <div class="legend-item">
-                        <span class="legend-color safe-color"></span>
-                        <span class="legend-text">0–5 cm &bull; Low / Safe</span>
+                    <div class="legend-group">
+                        <div class="legend-group-title">FLOOD DEPTH</div>
+                        <div class="legend-item">
+                            <span class="legend-color negligible-color"></span>
+                            <span class="legend-text">&lt; 5 cm &bull; Hidden / negligible</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color watch-color"></span>
+                            <span class="legend-text">5–15 cm &bull; Low</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color risk-color"></span>
+                            <span class="legend-text">15–30 cm &bull; Moderate</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color severe-color"></span>
+                            <span class="legend-text">&gt; 30 cm &bull; Severe</span>
+                        </div>
                     </div>
-                    <div class="legend-item">
-                        <span class="legend-color watch-color"></span>
-                        <span class="legend-text">5–15 cm &bull; Moderate / Watch</span>
+                    <div class="legend-group">
+                        <div class="legend-group-title">TERRAIN &bull; Elevation / DEM (m)</div>
+                        <div class="legend-item">
+                            <span class="legend-color dem-low-color"></span>
+                            <span class="legend-text">&lt; 2.0 m &bull; Low (Light Beige)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color dem-mid-color"></span>
+                            <span class="legend-text">2.0–6.0 m &bull; Medium (Muted Tan)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color dem-high-color"></span>
+                            <span class="legend-text">&gt; 6.0 m &bull; Higher (Muted Brown)</span>
+                        </div>
                     </div>
-                    <div class="legend-item">
-                        <span class="legend-color risk-color"></span>
-                        <span class="legend-text">15–30 cm &bull; High / Flood Risk</span>
-                    </div>
-                    <div class="legend-item">
-                        <span class="legend-color severe-color"></span>
-                        <span class="legend-text">&gt;30 cm &bull; Severe Flood Risk</span>
+                    <div class="legend-group">
+                        <div class="legend-group-title">INFRASTRUCTURE</div>
+                        <div class="legend-item">
+                            <span class="legend-color drainage-color" style="height:3px;"></span>
+                            <span class="legend-text">Drainage network</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color canal-color" style="height:3px;"></span>
+                            <span class="legend-text">Outfall / canal (Keshtopur)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color boundary-color" style="height:2px; border-top: 2px dashed #4338ca; background:none;"></span>
+                            <span class="legend-text">Salt Lake Sector V — Study Area</span>
+                        </div>
                     </div>
                 </div>
             </section>
