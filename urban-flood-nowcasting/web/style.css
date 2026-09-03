@@ -488,9 +488,23 @@ html, body {
 .severe-color { background-color: #DC2626; }
 
 /* Subtle Terrain / DEM Colors */
-.dem-low-color { background-color: #EDE8DC; border: 1px solid #d6cebf; }
-.dem-mid-color { background-color: #CDBAA2; border: 1px solid #bba48b; }
-.dem-high-color { background-color: #8E6F53; border: 1px solid #75593f; }
+.dem-low-color { background-color: #F5E6B8; border: 1px solid #d8c29d; }
+.dem-mid-color { background-color: #D8C29D; border: 1px solid #b59a78; }
+.dem-high-color { background-color: #8E6F53; border: 1px solid #6b4e31; }
+
+.dem-node-tooltip {
+    background: rgba(15, 23, 42, 0.94) !important;
+    border: 1px solid #d8c29d !important;
+    color: #f8fafc !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    border-radius: 4px !important;
+    padding: 3px 7px !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6) !important;
+}
+.dem-node-tooltip::before {
+    border-top-color: rgba(15, 23, 42, 0.94) !important;
+}
 
 /* Infrastructure Colors */
 .drainage-color { background-color: #0284c7; }

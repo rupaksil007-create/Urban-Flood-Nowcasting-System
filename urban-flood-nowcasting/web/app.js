@@ -23,6 +23,22 @@ const map = L.map("map", {
     zoomControl: true,
 });
 
+// Configure custom map panes for strict, layer-isolated rendering hierarchy
+map.createPane("demPane");
+map.getPane("demPane").style.zIndex = 350;
+
+map.createPane("floodPane");
+map.getPane("floodPane").style.zIndex = 400;
+
+map.createPane("drainagePane");
+map.getPane("drainagePane").style.zIndex = 450;
+
+map.createPane("demNodesPane");
+map.getPane("demNodesPane").style.zIndex = 480;
+
+map.createPane("boundaryPane");
+map.getPane("boundaryPane").style.zIndex = 500;
+
 // Standard OpenStreetMap base tiles
 const osmTileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
@@ -139,14 +155,41 @@ function classifyDepth(depthCm) {
 
 function getElevationColor(elevM) {
     const e = safeNumber(elevM) ?? 3.2;
-    if (e < 2.0)  return "#EDE8DC"; // Low Elevation / Basin (Light Beige)
-    if (e <= 6.0) return "#CDBAA2"; // Medium Elevation Plain (Muted Tan)
-    return "#8E6F53";               // Higher Elevation / Ridge (Muted Brown)
+    // Continuous multi-stop subtle terrain palette (Low: light cream / pale yellow -> Mid: light tan / beige -> High: muted dark brown)
+    const STOPS = [
+        { elev: -2.4, r: 253, g: 247, b: 230 }, // #FDF7E6 - Lowest basin / canal sink (Light cream)
+        { elev: 0.5,  r: 245, g: 230, b: 184 }, // #F5E6B8 - Low elevation (Light cream / pale yellow)
+        { elev: 2.0,  r: 235, g: 216, b: 168 }, // #EBD8A8 - Low-mid plain (Warm cream)
+        { elev: 4.5,  r: 216, g: 194, b: 157 }, // #D8C29D - Medium elevation (Light tan / beige)
+        { elev: 7.5,  r: 181, g: 154, b: 120 }, // #B59A78 - High-mid plain (Tan-brown)
+        { elev: 12.0, r: 142, g: 111, b: 83  }, // #8E6F53 - High elevation (Muted brown)
+        { elev: 23.5, r: 92,  g: 62,  b: 38  }, // #5C3E26 - Highest ridge / structures (Muted dark brown)
+    ];
+
+    if (e <= STOPS[0].elev) {
+        return `rgb(${STOPS[0].r}, ${STOPS[0].g}, ${STOPS[0].b})`;
+    }
+    if (e >= STOPS[STOPS.length - 1].elev) {
+        const last = STOPS[STOPS.length - 1];
+        return `rgb(${last.r}, ${last.g}, ${last.b})`;
+    }
+
+    for (let i = 0; i < STOPS.length - 1; i++) {
+        if (e >= STOPS[i].elev && e <= STOPS[i + 1].elev) {
+            const range = STOPS[i + 1].elev - STOPS[i].elev;
+            const t = (e - STOPS[i].elev) / range;
+            const r = Math.round(STOPS[i].r + t * (STOPS[i + 1].r - STOPS[i].r));
+            const g = Math.round(STOPS[i].g + t * (STOPS[i + 1].g - STOPS[i].g));
+            const b = Math.round(STOPS[i].b + t * (STOPS[i + 1].b - STOPS[i].b));
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+    }
+    return "#D8C29D";
 }
 
 function getElevationOpacity(elevM) {
-    // Keep DEM opacity subtle (0.25) so OSM street/building basemap remains 100% crisp and readable underneath
-    return 0.25;
+    // Subtle DEM opacity (0.32, within the 0.25–0.40 target) so OSM basemap remains 100% crisp and readable underneath
+    return 0.32;
 }
 
 function getTimelineMinutes() {
@@ -316,20 +359,29 @@ function updateLegendForModel(modelId) {
 
         case "dem":
             if (legendTitle) legendTitle.textContent = "Terrain Elevation Legend";
+            const minElevVal = demData ? demData.min_elevation_m : -2.4;
+            const maxElevVal = demData ? demData.max_elevation_m : 23.5;
+            const meanElevVal = demData ? demData.mean_elevation_m : 3.2;
+            const gridShapeStr = demData ? `${demData.n_rows}×${demData.n_cols}` : "56×54";
+            const resStr = demData ? `${demData.cell_size_m.toFixed(1)}m` : "29.6m";
             legendList.innerHTML = `
                 <div class="legend-group">
-                    <div class="legend-group-title">TERRAIN &bull; Elevation / DEM (m)</div>
+                    <div class="legend-group-title">ELEVATION / DEM (m MSL)</div>
                     <div class="legend-item">
                         <span class="legend-color dem-low-color"></span>
-                        <span class="legend-text">&lt; 2.0 m &bull; Low (Light Beige)</span>
+                        <span class="legend-text">Low &bull; ${formatValue(minElevVal, 1, " m")} – 2.0 m (Light Cream)</span>
                     </div>
                     <div class="legend-item">
                         <span class="legend-color dem-mid-color"></span>
-                        <span class="legend-text">2.0–6.0 m &bull; Medium (Muted Tan)</span>
+                        <span class="legend-text">Medium &bull; 2.0 m – 6.0 m &bull; Mean ${formatValue(meanElevVal, 1, " m")} (Light Tan)</span>
                     </div>
                     <div class="legend-item">
                         <span class="legend-color dem-high-color"></span>
-                        <span class="legend-text">&gt; 6.0 m &bull; Higher (Muted Brown)</span>
+                        <span class="legend-text">High &bull; 6.0 m – ${formatValue(maxElevVal, 1, " m")} (Muted Brown)</span>
+                    </div>
+                    <div class="legend-item" style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(255, 255, 255, 0.12);">
+                        <span class="legend-color" style="border-radius: 50%; width: 9px; height: 9px; background: #D8C29D; border: 1px solid #ffffff;"></span>
+                        <span class="legend-text">Elevation Grid Nodes &bull; ${gridShapeStr} (${resStr})</span>
                     </div>
                 </div>
                 <div class="legend-group">
@@ -492,19 +544,27 @@ function updateRightPanel(modelId) {
             deepBody.innerHTML = `
                 <div class="analytics-row">
                     <span class="analytics-key">Min Elevation:</span>
-                    <span class="analytics-val">${demData ? formatValue(demData.min_elevation_m, 1, " m") : "-2.4 m"}</span>
-                </div>
-                <div class="analytics-row">
-                    <span class="analytics-key">Max Elevation:</span>
-                    <span class="analytics-val">${demData ? formatValue(demData.max_elevation_m, 1, " m") : "23.5 m"}</span>
+                    <span class="analytics-val">${demData ? formatValue(demData.min_elevation_m, 2, " m") : "-2.40 m"}</span>
                 </div>
                 <div class="analytics-row">
                     <span class="analytics-key">Mean Elevation:</span>
-                    <span class="analytics-val">${demData ? formatValue(demData.mean_elevation_m, 1, " m") : "3.2 m"}</span>
+                    <span class="analytics-val">${demData ? formatValue(demData.mean_elevation_m, 2, " m") : "3.20 m"}</span>
                 </div>
                 <div class="analytics-row">
-                    <span class="analytics-key">Grid Resolution:</span>
-                    <span class="analytics-val">${gisInfo ? formatValue(gisInfo.dem_resolution_m, 1, " m") : "29.6 m"}</span>
+                    <span class="analytics-key">Max Elevation:</span>
+                    <span class="analytics-val">${demData ? formatValue(demData.max_elevation_m, 2, " m") : "23.48 m"}</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Grid Shape:</span>
+                    <span class="analytics-val">${demData ? `${demData.n_rows} × ${demData.n_cols}` : "56 × 54"}</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Cell Resolution:</span>
+                    <span class="analytics-val">${demData ? formatValue(demData.cell_size_m, 1, " m") : "29.6 m"}</span>
+                </div>
+                <div class="analytics-row">
+                    <span class="analytics-key">Elevation Nodes:</span>
+                    <span class="analytics-val" style="color:#10b981;">Active (${demData ? (demData.n_rows * demData.n_cols) : 3024} pts)</span>
                 </div>
             `;
             break;
@@ -691,6 +751,7 @@ function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
                 fillColor: color,
                 fillOpacity: fillOpacity,
                 interactive: true,
+                pane: "floodPane",
             });
 
             // Interactive hover highlight
@@ -727,7 +788,7 @@ function renderSurfaceGrid(apiData, rainfallMmHr, forecastMin) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. DEM Elevation Raster Rendering (Subtle Topographic Relief Tint)
+// 5. DEM Elevation Raster & Grid Nodes Rendering (Continuous Gradient & Real DEM Data)
 // ---------------------------------------------------------------------------
 function renderDEMLayer() {
     demLayerGroup.clearLayers();
@@ -742,6 +803,7 @@ function renderDEMLayer() {
     const latStep = (bounds.max_lat - bounds.min_lat) / nRows;
     const lonStep = (bounds.max_lon - bounds.min_lon) / nCols;
 
+    // 1. Continuous semi-transparent DEM elevation raster grid cells (No border stroke, 32% opacity)
     for (let r = 0; r < nRows; r++) {
         const rowElevs = grid[r];
         if (!rowElevs) continue;
@@ -756,38 +818,152 @@ function renderDEMLayer() {
 
             const west = bounds.min_lon + c * lonStep;
             const east = bounds.min_lon + (c + 1) * lonStep;
+            const centerLat = (north + south) / 2.0;
+            const centerLon = (west + east) / 2.0;
 
             const rect = L.rectangle([[south, west], [north, east]], {
                 stroke: false,
                 fillColor: color,
                 fillOpacity: fillOpacity,
                 interactive: true,
+                pane: "demPane",
             });
 
             rect.on("mouseover", function () {
-                this.setStyle({ fillOpacity: 0.45 });
+                this.setStyle({ fillOpacity: Math.min(0.60, fillOpacity + 0.20) });
             });
             rect.on("mouseout", function () {
                 this.setStyle({ fillOpacity: fillOpacity });
             });
 
-            const terrainLabel = elev < 2.0 ? 'Low Elevation / Basin' : (elev <= 6.0 ? 'Medium Elevation Plain' : 'Higher Elevation / Ridge');
+            let reliefTier = "Medium Elevation Plain (2.0–6.0 m)";
+            if (elev < 2.0) {
+                reliefTier = "Low Elevation Basin / Plain (< 2.0 m)";
+            } else if (elev > 6.0) {
+                reliefTier = "High Elevation / Ridge (> 6.0 m)";
+            }
 
             rect.bindPopup(`
-                <div style="font-family: inherit; font-size: 12px; color: #f8fafc; min-width: 205px; line-height: 1.45;">
-                    <h4 style="margin: 0 0 5px 0; font-size: 13px; font-weight: 700; color: #ffffff; border-bottom: 1px solid rgba(203, 186, 162, 0.3); padding-bottom: 4px;">
-                        Elevation / DEM (m)
+                <div style="font-family: inherit; font-size: 12px; color: #f8fafc; min-width: 215px; line-height: 1.45;">
+                    <h4 style="margin: 0 0 5px 0; font-size: 13px; font-weight: 700; color: #ffffff; border-bottom: 1px solid rgba(203, 186, 162, 0.3); padding-bottom: 4px; display:flex; justify-content:space-between; align-items:center;">
+                        <span>Terrain Elevation</span>
+                        <span style="font-size: 12px; color: #f5e6b8; font-weight: 800; background: rgba(0,0,0,0.5); padding: 1px 6px; border-radius: 3px; border: 1px solid rgba(245,230,184,0.3);">${elev.toFixed(2)} m</span>
                     </h4>
-                    <p style="margin: 3px 0;"><strong>Ground Elevation:</strong> <span style="font-weight:800; color:#cdbba2;">${elev.toFixed(2)} m MSL</span></p>
-                    <p style="margin: 3px 0;"><strong>Terrain Relief:</strong> ${terrainLabel}</p>
-                    <p style="margin: 3px 0; color:#94a3b8; font-size:10.5px;"><strong>DEM Grid Cell:</strong> Row ${r}, Col ${c}</p>
-                    <div style="margin-top: 5px; padding-top: 3px; border-top: 1px dashed rgba(203, 186, 162, 0.2); font-size:9.5px; color:#10b981; font-weight:700;">Copernicus 29.6m DEM &bull; EPSG:32645</div>
+                    <div style="font-size: 10px; font-weight: 700; color: #38bdf8; margin-bottom: 5px; letter-spacing: 0.3px;">
+                        COPERNICUS 29.6m DEM &bull; REAL GIS DATA
+                    </div>
+                    <p style="margin: 3px 0;"><strong>Ground Elevation:</strong> <span style="color:#f5e6b8; font-weight:800;">${elev.toFixed(2)} m MSL</span></p>
+                    <p style="margin: 3px 0;"><strong>Terrain Relief:</strong> ${reliefTier}</p>
+                    <p style="margin: 3px 0; color: #94a3b8; font-size: 10.5px;"><strong>DEM Grid Cell:</strong> Row ${r}, Col ${c}</p>
+                    <p style="margin: 3px 0; color: #94a3b8; font-size: 10px;"><strong>Coordinates:</strong> ${centerLat.toFixed(4)}°N, ${centerLon.toFixed(4)}°E</p>
+                    <div style="margin-top: 6px; padding-top: 4px; border-top: 1px dashed rgba(203, 186, 162, 0.25); font-size: 9.5px; font-weight: 700; color: #10b981;">
+                        REAL GIS DEM DATA &bull; EPSG:32645
+                    </div>
                 </div>
             `);
 
             demLayerGroup.addLayer(rect);
         }
     }
+
+    // 2. Elevation Grid Nodes across Sector V (Subtle circular points representing real DEM elevations)
+    // Sample every 2nd cell for clean, balanced visual density (756 points across 56x54 domain)
+    const NODE_STEP = 2;
+    for (let r = 0; r < nRows; r += NODE_STEP) {
+        const rowElevs = grid[r];
+        if (!rowElevs) continue;
+
+        for (let c = 0; c < nCols; c += NODE_STEP) {
+            const nodeElev = typeof rowElevs[c] === "number" ? rowElevs[c] : 3.2;
+            const nodeLat = bounds.max_lat - (r + 0.5) * latStep;
+            const nodeLon = bounds.min_lon + (c + 0.5) * lonStep;
+            const nodeColor = getElevationColor(nodeElev);
+
+            const nodeMarker = L.circleMarker([nodeLat, nodeLon], {
+                radius: 2.8,
+                fillColor: nodeColor,
+                color: "#ffffff",
+                weight: 0.7,
+                fillOpacity: 0.85,
+                interactive: true,
+                pane: "demNodesPane",
+            });
+
+            // Hover tooltip: Elevation XX.XX m
+            nodeMarker.bindTooltip(`Elevation: ${nodeElev.toFixed(2)} m`, {
+                permanent: false,
+                direction: "top",
+                className: "dem-node-tooltip",
+                offset: [0, -3],
+            });
+
+            // Click popup: Detailed elevation point metadata
+            nodeMarker.bindPopup(`
+                <div style="font-family: inherit; font-size: 12px; color: #f8fafc; min-width: 200px; line-height: 1.45;">
+                    <h4 style="margin: 0 0 5px 0; font-size: 13px; font-weight: 700; color: #ffffff; border-bottom: 1px solid rgba(203, 186, 162, 0.3); padding-bottom: 4px; display:flex; justify-content:space-between; align-items:center;">
+                        <span>Elevation Node</span>
+                        <span style="font-size: 12px; color: #f5e6b8; font-weight: 800;">${nodeElev.toFixed(2)} m</span>
+                    </h4>
+                    <p style="margin: 3px 0;"><strong>Elevation:</strong> <span style="color:#f5e6b8; font-weight:800;">${nodeElev.toFixed(2)} m MSL</span></p>
+                    <p style="margin: 3px 0;"><strong>Classification:</strong> ${nodeElev < 2.0 ? 'Low Elevation' : (nodeElev <= 6.0 ? 'Medium Elevation' : 'High Elevation')}</p>
+                    <p style="margin: 3px 0; color: #94a3b8; font-size: 10.5px;"><strong>DEM Grid Node:</strong> Row ${r}, Col ${c}</p>
+                    <p style="margin: 3px 0; color: #94a3b8; font-size: 10px;"><strong>Coordinates:</strong> ${nodeLat.toFixed(4)}°N, ${nodeLon.toFixed(4)}°E</p>
+                    <div style="margin-top: 5px; padding-top: 3px; border-top: 1px dashed rgba(203, 186, 162, 0.2); font-size:9.5px; color:#10b981; font-weight:700;">
+                        Copernicus 29.6m DEM &bull; Real GIS Data
+                    </div>
+                </div>
+            `);
+
+            demLayerGroup.addLayer(nodeMarker);
+        }
+    }
+
+    // 3. High-precision Elevation Benchmark Badges for Major Sector V Landmarks
+    const BENCHMARKS = [
+        { name: "Sector V Low Basin (Canal Edge)", lat: 22.5815, lon: 88.4320 },
+        { name: "SDF Building Plaza", lat: 22.5695, lon: 88.4300 },
+        { name: "College More Junction", lat: 22.5710, lon: 88.4250 },
+        { name: "Sector V Metro Station Hub", lat: 22.5735, lon: 88.4330 },
+        { name: "Webel Bhavan Corridor", lat: 22.5770, lon: 88.4350 },
+        { name: "Technopolis Elevated Ridge", lat: 22.5820, lon: 88.4380 },
+        { name: "Godrej Genesis Complex", lat: 22.5780, lon: 88.4410 },
+        { name: "RDB Boulevard Junction", lat: 22.5740, lon: 88.4310 },
+        { name: "Karunamoyee Approach Embankment", lat: 22.5840, lon: 88.4220 },
+        { name: "Eastern Wetlands Fringe", lat: 22.5680, lon: 88.4420 },
+    ];
+
+    BENCHMARKS.forEach(bm => {
+        const rIdx = Math.min(nRows - 1, Math.max(0, Math.floor((bounds.max_lat - bm.lat) / latStep)));
+        const cIdx = Math.min(nCols - 1, Math.max(0, Math.floor((bm.lon - bounds.min_lon) / lonStep)));
+        const actualElev = (grid[rIdx] && typeof grid[rIdx][cIdx] === "number") ? grid[rIdx][cIdx] : 3.2;
+
+        const iconHtml = `
+            <div style="background: rgba(15, 23, 42, 0.90); border: 1.5px solid #d8c29d; border-radius: 10px; padding: 2px 6px; font-size: 10px; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 3px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.5); transform: translate(-50%, -50%); cursor: pointer;">
+                <span style="color:#f5e6b8; font-size:9px;">⛰️</span>
+                <span>${actualElev.toFixed(1)}m</span>
+            </div>
+        `;
+        const customIcon = L.divIcon({
+            html: iconHtml,
+            className: "dem-benchmark-icon",
+            iconSize: [50, 20],
+            iconAnchor: [25, 10],
+        });
+
+        const marker = L.marker([bm.lat, bm.lon], { icon: customIcon, pane: "demNodesPane" })
+            .bindPopup(`
+                <div style="font-family: inherit; font-size: 12px; color: #f8fafc; min-width: 205px;">
+                    <h4 style="margin: 0 0 5px 0; font-size: 13px; font-weight: 700; color: #ffffff; border-bottom: 1px solid rgba(203, 186, 162, 0.3); padding-bottom: 4px;">
+                        Elevation Landmark Benchmark
+                    </h4>
+                    <p style="margin: 3px 0;"><strong>Location:</strong> ${bm.name}</p>
+                    <p style="margin: 3px 0;"><strong>Ground Elevation:</strong> <span style="color:#f5e6b8; font-weight:800;">${actualElev.toFixed(2)} m MSL</span></p>
+                    <p style="margin: 3px 0;"><strong>Coordinates:</strong> ${bm.lat.toFixed(4)}°N, ${bm.lon.toFixed(4)}°E</p>
+                    <div style="margin-top: 5px; padding-top: 3px; border-top: 1px dashed rgba(203, 186, 162, 0.2); font-size:9.5px; color:#10b981; font-weight:700;">Copernicus 29.6m DEM &bull; EPSG:32645</div>
+                </div>
+            `);
+        demLayerGroup.addLayer(marker);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -1113,6 +1289,10 @@ async function loadGisLayers() {
         if (demRes.ok) {
             demData = await demRes.json();
             renderDEMLayer();
+            if (currentModel === "dem") {
+                updateLegendForModel("dem");
+                updateRightPanel("dem");
+            }
         }
     } catch (err) {
         console.error("Failed to load vector GIS layers:", err);
@@ -1167,6 +1347,7 @@ async function loadGisInfo() {
                     opacity: 0.90,
                     dashArray: "6, 6",
                     interactive: true,
+                    pane: "boundaryPane",
                 }).bindPopup("<h4>Salt Lake Sector V — Study Area</h4><p>Target Study Area Boundary (EPSG:32645 / WGS84)</p>");
                 studyAreaLayerGroup.addLayer(boundaryRect);
 
